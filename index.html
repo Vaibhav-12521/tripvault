@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <script>
+      // Before the page paints, so the wrong theme never flashes.
+      (() => {
+        const dark = matchMedia("(prefers-color-scheme: dark)");
+        const apply = () => {
+          let t; try { t = localStorage.getItem("tripvault-theme"); } catch {}
+          document.documentElement.dataset.theme = t === "light" || t === "dark" ? t : dark.matches ? "dark" : "light";
+        };
+        apply(); dark.addEventListener("change", apply); addEventListener("themechange", apply);
+      })();
+    </script>
+    <title>TripVault</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

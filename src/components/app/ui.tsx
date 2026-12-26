@@ -1,0 +1,184 @@
+import { useEffect, useId, useRef, useSyncExternalStore } from "react";
+import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
+import { BedDouble, Bus, Ellipsis, ShoppingBag, Ticket, Utensils, X, type LucideIcon } from "lucide-react";
+
+import { formatPaise } from "@/lib/money";
+import { Problem, type Category, type Person } from "@/lib/store";
+import { cn } from "@/lib/utils";
+
+const focus = "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1";
+
+export function Button({ tone = "plain", small, className, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { tone?: "plain" | "primary" | "quiet" | "bad"; small?: boolean }) {
+  return (
+    <button
+      type="button"
+      className={cn(
+        "inline-flex shrink-0 items-center justify-center gap-2 rounded-full font-semibold whitespace-nowrap transition-transform active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 [&_svg]:size-4",
+        focus,
+        small ? "h-9 px-3.5 text-[13px]" : "h-11 px-5 text-sm",
+        { plain: "glass-drop", primary: "glass-primary", quiet: "hover:bg-[var(--drop)]", bad: "glass-drop text-bad" }[tone],
+        className
+      )}
+      {...props}
+    />
+  );
+}
+
+export const Panel = ({ className, ...props }: React.HTMLAttributes<HTMLElement>) => <section className={cn("glass-panel min-w-0 rounded-[28px] p-5 sm:p-6", className)} {...props} />;
+
+export function PageHead({ title, children, back }: { title: string; children?: ReactNode; back?: ReactNode }) {
+  return (
+    <header className="mb-5">
+      {back}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-3xl font-bold tracking-tight text-balance wrap-anywhere sm:text-4xl">{title}</h1>
+        {children && <div className="flex flex-wrap gap-2">{children}</div>}
+      </div>
+    </header>
+  );
+}
+
+export function SectionHead({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <div className="mb-3 flex items-center justify-between gap-3 in-data-tall:min-h-9">
+      <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+      {children}
+    </div>
+  );
+}
+
+export function Empty({ title, text, children }: { title: string; text: string; children?: ReactNode }) {
+  return (
+    <div className="px-2 py-7 text-center">
+      <p className="font-semibold">{title}</p>
+      <p className="mx-auto mt-1 max-w-[46ch] text-sm text-pretty text-muted-foreground">{text}</p>
+      {children && <div className="mt-4 flex justify-center">{children}</div>}
+    </div>
+  );
+}
+
+const box = cn("h-12 w-full rounded-2xl border border-line bg-[var(--field)] px-4 text-foreground placeholder:text-muted-foreground/70 focus:border-ring", focus);
+
+export function Field({ label, hint, className, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string }) {
+  const id = useId();
+  return (
+    <div className={cn("min-w-0", className)}>
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium">{label}</label>
+      <input id={id} className={box} {...props} />
+      {hint && <p className="mt-1.5 text-[13px] text-muted-foreground">{hint}</p>}
+    </div>
+  );
+}
+
+export function Select({ label, hideLabel, className, children, ...props }: SelectHTMLAttributes<HTMLSelectElement> & { label: string; hideLabel?: boolean }) {
+  const id = useId();
+  return (
+    <div className={cn("min-w-0", className)}>
+      <label htmlFor={id} className={hideLabel ? "sr-only" : "mb-1.5 block text-sm font-medium"}>{label}</label>
+      <select id={id} className={box} {...props}>{children}</select>
+    </div>
+  );
+}
+
+export function Segments<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { id: T; label: string }[]; onChange: (v: T) => void }) {
+  return (
+    <div role="group" aria-label={label} className="flex max-w-full gap-1 overflow-x-auto rounded-full bg-[var(--field)] p-1 [scrollbar-width:none]">
+      {options.map((o) => (
+        <button key={o.id} type="button" aria-pressed={value === o.id} onClick={() => onChange(o.id)}
+          className={cn("h-10 flex-1 rounded-full px-4 text-sm font-semibold whitespace-nowrap", focus, value === o.id ? "glass-drop" : "text-muted-foreground hover:text-foreground")}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const TINTS = ["bg-[#d6e2fb] text-[#1d3f8a]", "bg-[#fadcd3] text-[#83331a]", "bg-[#cdeee6] text-[#0a5747]", "bg-[#f8e6bf] text-[#664600]", "bg-[#f6d9ea] text-[#7f2260]", "bg-[#dcebd2] text-[#30571a]"];
+export function Avatar({ person, size = "md" }: { person: Person; size?: "sm" | "md" | "lg" }) {
+  const words = person.name.trim().split(/\s+/);
+  const letters = ([...(words[0] ?? "")][0] ?? "?") + (words.length > 1 ? [...words.at(-1)!][0] : "");
+  const tint = [...person.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % TINTS.length;
+  return <span aria-hidden="true" className={cn("grid shrink-0 place-items-center rounded-full font-semibold uppercase", TINTS[tint], { sm: "size-7 text-[11px]", md: "size-10 text-sm", lg: "size-16 text-xl" }[size])}>{letters}</span>;
+}
+export function Faces({ people }: { people: Person[] }) {
+  return (
+    <span className="flex items-center">
+      {people.slice(0, 5).map((p) => <span key={p.id} className="-mr-1.5 rounded-full ring-2 ring-[var(--panel)]"><Avatar person={p} size="sm" /></span>)}
+      <span className="ml-3.5 text-[13px] text-muted-foreground">{people.length === 1 ? "Just you" : `${people.length} people`}</span>
+    </span>
+  );
+}
+
+const CATEGORY_ICONS: Record<Category, LucideIcon> = { food: Utensils, hotel: BedDouble, transport: Bus, activities: Ticket, shopping: ShoppingBag, other: Ellipsis };
+export function CategoryIcon({ id }: { id: Category }) {
+  const Icon = CATEGORY_ICONS[id];
+  return <span className="grid size-10 shrink-0 place-items-center rounded-2xl" style={{ background: `color-mix(in oklab, var(--${id}) 24%, transparent)`, color: `color-mix(in oklab, var(--${id}) 60%, var(--foreground))` }}><Icon className="size-[18px]" /></span>;
+}
+
+export function Money({ paise, signed, className }: { paise: number; signed?: boolean; className?: string }) {
+  return <span className={cn("whitespace-nowrap tabular-nums", signed && paise > 0 && "text-good", signed && paise < 0 && "text-bad", className)}>{signed && paise > 0 ? "+" : ""}{formatPaise(paise)}</span>;
+}
+
+export function Meter({ value, max, label }: { value: number; max: number; label: string }) {
+  const over = value > max;
+  return (
+    <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={max / 100} aria-valuenow={value / 100} className="h-2.5 overflow-hidden rounded-full bg-[var(--line)]">
+      <div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${Math.min(100, max ? (value / max) * 100 : 100)}%`, background: over ? "var(--bad-fill)" : "var(--good-fill)" }} />
+    </div>
+  );
+}
+
+export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const heading = useId();
+  useEffect(() => { if (!ref.current!.open) ref.current!.showModal(); }, []);
+  return (
+    <dialog ref={ref} aria-labelledby={heading} onClose={onClose} onMouseDown={(e) => { if (e.target === ref.current) ref.current!.close(); }}
+      className="glass-panel m-auto max-h-[calc(100dvh-24px)] w-[min(560px,calc(100vw-24px))] overflow-y-auto overscroll-contain rounded-[32px] text-foreground [--panel:color-mix(in_oklab,var(--backdrop)_30%,var(--sheet))]">
+      <div className="p-5 sm:p-7">
+        <div className="mb-5 flex items-start justify-between gap-3">
+          <h2 id={heading} className="text-xl font-bold tracking-tight wrap-anywhere">{title}</h2>
+          <button type="button" aria-label="Close" onClick={() => ref.current!.close()} className={cn("glass-drop -mt-1 -mr-1 grid size-9 shrink-0 place-items-center rounded-full", focus)}><X className="size-4" /></button>
+        </div>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+
+/** Asks before something is deleted. */
+export function Confirm({ title, text, action, onYes, onClose }: { title: string; text: string; action: string; onYes: () => void; onClose: () => void }) {
+  return (
+    <Dialog title={title} onClose={onClose}>
+      <p className="text-pretty text-muted-foreground">{text}</p>
+      <div className="mt-6 flex justify-end gap-2"><Button autoFocus onClick={onClose}>Cancel</Button><Button tone="bad" onClick={() => { if (attempt(onYes)) onClose(); }}>{action}</Button></div>
+    </Dialog>
+  );
+}
+
+export const FormError = ({ text }: { text: string }) => (text ? <p role="alert" className="rounded-2xl bg-[color-mix(in_oklab,var(--bad-fill)_20%,transparent)] px-4 py-3 text-sm font-medium text-bad">{text}</p> : null);
+
+/* ---------- short messages ---------- */
+let message: { text: string; bad?: boolean; id: number } | null = null;
+const watchers = new Set<() => void>();
+let timer = 0;
+export function toast(text: string, bad = false) {
+  message = { text, bad, id: Date.now() };
+  watchers.forEach((f) => f());
+  clearTimeout(timer);
+  timer = window.setTimeout(() => { message = null; watchers.forEach((f) => f()); }, bad ? 6000 : 3500);
+}
+export function Toasts() {
+  const m = useSyncExternalStore((f) => { watchers.add(f); return () => void watchers.delete(f); }, () => message);
+  return <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-6 z-60 flex justify-center">{m && <p key={m.id} className="rounded-full bg-foreground px-5 py-3 text-sm font-semibold text-[var(--backdrop)] shadow-xl [animation:materialise_.24s]">{m.text}</p>}</div>;
+}
+
+export const reason = (e: unknown) => (e instanceof Problem ? e.message : "This couldn't be saved. Your browser's storage may be full or blocked.");
+/** Runs a change; on failure says why and returns false. */
+export function attempt(change: () => void, done?: string) {
+  try { change(); if (done) toast(done); return true; } catch (e) { toast(reason(e), true); return false; }
+}
+
+const dayText = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+export const day = (iso: string) => dayText.format(new Date(iso));
+export const range = (a: string, b: string) => (a === b ? day(a) : dayText.formatRange(new Date(a), new Date(b)));
