@@ -1,27 +1,14 @@
 "use client";
 
-import {
-  forwardRef,
-  useCallback,
-  useId,
-  useState,
-} from "react";
+import { useCallback, useState } from "react";
 
-import { LayoutGroup, motion } from "framer-motion";
-
-import type {
-  ButtonHTMLAttributes,
-  ComponentType,
-  HTMLAttributes,
-  KeyboardEvent,
-  MouseEvent,
-  ReactNode,
-} from "react";
+import type { ComponentType, HTMLAttributes, ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
-import { bend, LiquidGlass, type GlassShape } from "@/components/ui/liquid-glass";
+import { GlassSlider } from "@/components/ui/glass-slider";
+import { bend, LiquidGlass, type Band, type GlassShape } from "@/components/ui/liquid-glass";
 
 export type NotchPosition = "top" | "bottom";
 
@@ -94,111 +81,23 @@ const frameShape: GlassShape = (box, layer) => {
   return `M-40 -40H${W + 40}V${H + 40}H-40Z${d}Z`;
 };
 
-export interface NotchItemProps
-  extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "id" | "onSelect"> {
-  id: string;
-  label: string;
-  isActive: boolean;
-  icon?: LucideIcon | ComponentType<{ className?: string }>;
-  badge?: string;
-  disabled?: boolean;
-  onSelect: (id: string) => void;
-}
-
-export const NotchItem = forwardRef<HTMLButtonElement, NotchItemProps>(
-  (
-    {
-      id,
-      label,
-      isActive,
-      icon: Icon,
-      badge,
-      disabled,
-      className,
-      onClick,
-      onSelect,
-      ...props
-    },
-    ref
-  ) => {
-    const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
-      if (disabled) {
-        event.preventDefault();
-        return;
-      }
-
-      onSelect(id);
-      onClick?.(event);
-    };
-
-    const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        if (!disabled) {
-          onSelect(id);
-        }
-      }
-    };
-
-    return (
-      <button
-        ref={ref}
-        type="button"
-        role="tab"
-        aria-selected={isActive}
-        aria-disabled={disabled}
-        disabled={disabled}
-        onClick={handleClick}
-        onKeyDown={handleKeyDown}
-        className={cn(
-          "relative flex h-9 cursor-pointer items-center gap-2 rounded-full px-2.5 text-[13px] sm:px-3.5 sm:text-sm font-medium transition-colors outline-none select-none",
-          "focus-visible:ring-2 dark:focus-visible:ring-zinc-400 focus-visible:ring-offset-1 focus-visible:ring-zinc-500",
-          isActive
-            ? "font-semibold dark:text-zinc-50 text-zinc-950"
-            : "dark:text-zinc-200 dark:hover:text-white text-zinc-700 hover:text-zinc-900",
-          disabled && "cursor-not-allowed pointer-events-none opacity-40",
-          className
-        )}
-        {...props}
-      >
-        {isActive && (
-          <motion.span
-            layoutId="notch-active-pill"
-            className="absolute inset-0 glass-drop rounded-full"
-            transition={{
-              type: "spring",
-              stiffness: 400,
-              damping: 30,
-            }}
-          />
-        )}
-
-        <span className="relative z-10 flex items-center gap-1.5 sm:gap-2">
-          {Icon && (
-            <Icon
-              className={cn(
-                "size-4 shrink-0 transition-colors",
-                isActive
-                  ? "dark:text-zinc-50 text-zinc-950"
-                  : "dark:text-zinc-200 dark:group-hover:text-white text-zinc-700 group-hover:text-zinc-900"
-              )}
-            />
-          )}
-
-          <span className="leading-none">{label}</span>
-
-          {badge && (
-            <span className="rounded-full dark:bg-zinc-800 px-1.5 py-0.5 text-[10px] font-bold tracking-tight uppercase dark:text-zinc-300 bg-zinc-300 text-zinc-800">
-              {badge}
-            </span>
-          )}
-        </span>
-      </button>
-    );
-  }
-);
-
-NotchItem.displayName = "NotchItem";
+/** The strips along the screen edges that the frame's glass lies in, with room for what it bends into view. */
+const frameBands = (box: DOMRect, layer: HTMLElement): Band[] => {
+  const root = layer.parentElement!;
+  const gap = Math.max(0, root.querySelector("[data-panel]")!.getBoundingClientRect().left - box.left);
+  const bottom = layer.dataset.position === "bottom";
+  const notch = Math.max(0, ...[...root.querySelectorAll("[data-notch]")].map((e) => e.getBoundingClientRect()).filter((n) => n.width).map((n) => (bottom ? box.bottom - n.top : n.bottom - box.top)));
+  const spare = 32;
+  const w = box.width;
+  const deep = Math.ceil(notch) + spare; // the side with the notches
+  const thin = gap ? gap + 18 + spare : 0; // the opposite side, with its rounded corners
+  const side = gap + spare;
+  const h = box.height - deep - thin;
+  const main = { x: 0, y: bottom ? box.height - deep : 0, w, h: deep };
+  if (!gap) return [main];
+  const y = bottom ? thin : deep;
+  return [main, { x: 0, y: bottom ? 0 : box.height - thin, w, h: thin }, { x: 0, y, w: side, h }, { x: w - side, y, w: side, h }];
+};
 
 export interface NotchNavProps extends HTMLAttributes<HTMLDivElement> {
   items: NotchItemData[];
@@ -227,8 +126,6 @@ export function NotchNav({
   className,
   ...props
 }: NotchNavProps) {
-  const layoutGroupId = useId();
-
   const [internalActiveId, setInternalActiveId] = useState<string>(
     defaultActiveId || items[0]?.id || ""
   );
@@ -258,7 +155,7 @@ export function NotchNav({
       )}
       {...props}
     >
-      <LiquidGlass shape={frameShape} watch="[data-notch]" data-position={position} className="z-45" />
+      <LiquidGlass shape={frameShape} bands={frameBands} watch="[data-notch]" data-position={position} className="z-45" />
 
       <div data-panel className="relative flex h-full w-full flex-col rounded-none md:rounded-2xl text-foreground antialiased transition-colors duration-200">
         {/* 1. Desktop Left Logo Notch */}
@@ -286,29 +183,13 @@ export function NotchNav({
             data-notch
           aria-orientation="horizontal"
           className={cn(
-            "flex absolute left-1/2 -translate-x-1/2 z-50 h-11 px-2 sm:px-4 text-zinc-950 dark:text-zinc-50 select-none transition-colors duration-200",
+            "flex w-max absolute left-1/2 -translate-x-1/2 z-50 h-11 px-2 sm:px-4 text-zinc-950 dark:text-zinc-50 select-none transition-colors duration-200",
             isBottom
               ? "bottom-0 rounded-t-[24px] items-end"
               : "top-0 rounded-b-[24px] items-start"
           )}
         >
-
-          <LayoutGroup id={layoutGroupId}>
-            <div className="flex items-center gap-1">
-              {items.map((item) => (
-                <NotchItem
-                  key={item.id}
-                  id={item.id}
-                  label={item.label}
-                  icon={item.icon}
-                  badge={item.badge}
-                  disabled={item.disabled}
-                  isActive={item.id === activeId}
-                  onSelect={handleSelect}
-                />
-              ))}
-            </div>
-          </LayoutGroup>
+          <GlassSlider items={items} activeId={activeId} onSelect={handleSelect} />
         </header>
 
         {/* 3. Desktop Right Action Notch */}
