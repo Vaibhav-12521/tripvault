@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { CSSProperties, FormEvent } from "react";
-import { ArrowLeft, ChevronRight, MapPin, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, ChevronRight, MapPin, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 
 import { ExpenseForm, FriendForm, TripForm } from "@/components/app/forms";
 import { BudgetBar, CategorySplit, DueList, ExpenseList, PaymentList, TripFolder } from "@/components/app/lists";
@@ -13,21 +13,33 @@ const BackLink = ({ to, children }: { to: string; children: string }) => <a href
 export function Trips() {
   const d = useData();
   const [creating, setCreating] = useState(false);
+  const [query, setQuery] = useState("");
   const all = newestTrips(d.trips);
-  const groups = [
-    { title: "Happening now", list: all.filter((t) => statusOf(t) === "now") },
-    { title: "Upcoming trips", list: all.filter((t) => statusOf(t) === "upcoming").reverse(), none: "No trips coming up." },
-    { title: "Past trips", list: all.filter((t) => statusOf(t) === "past"), none: "Trips move here once their last day has passed." },
-  ];
+  const having = (status: string) => all.filter((t) => statusOf(t) === status);
+  const sorted = [...having("now"), ...having("upcoming").reverse(), ...having("past")];
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const found = sorted.filter((t) => {
+    const text = [t.name, ...t.stops.map((s) => s.place), ...t.members.map((id) => nameOf(d, id))].join(" ").toLowerCase();
+    return words.every((w) => text.includes(w));
+  });
   return (
     <>
-      <PageHead title="Trips"><Button tone="primary" onClick={() => setCreating(true)}><Plus />New trip</Button></PageHead>
+      <h1 className="sr-only">Trips</h1>
+      <div className="mb-5 flex items-center justify-between gap-3">
+        {all.length > 0 && (
+          <div className="glass-panel relative h-11 min-w-0 flex-1 rounded-full focus-within:ring-2 focus-within:ring-ring sm:max-w-sm">
+            <Search className="pointer-events-none absolute top-3.5 left-4 size-4" aria-hidden="true" />
+            <input type="search" aria-label="Search trips by name, place or friend" placeholder="Search trips" value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off"
+              className="size-full rounded-full bg-transparent pr-11 pl-10.5 outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden" />
+            {query && <button type="button" aria-label="Clear search" onClick={(e) => { setQuery(""); e.currentTarget.parentElement!.querySelector("input")!.focus(); }} className="absolute top-0 right-0 grid size-11 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"><X className="size-4" /></button>}
+          </div>
+        )}
+        <Button tone="primary" className="ml-auto" onClick={() => setCreating(true)}><Plus />New trip</Button>
+      </div>
       {!all.length ? <Panel><Empty title="No trips yet" text="Give it a name, add one or more places with dates, and pick who's going."><Button tone="primary" onClick={() => setCreating(true)}><Plus />New trip</Button></Empty></Panel>
-        : <div className="folder-groups" style={{ "--total": groups.reduce((n, g) => n + (g.list.length || (g.none ? 1 : 0)), 0) } as CSSProperties}>{groups.map((g) => (g.list.length > 0 || g.none) && (
-          <section key={g.title} className="folder-group" style={{ "--count": g.list.length || 1 } as CSSProperties}><SectionHead title={g.title} />
-            {g.list.length ? g.list.map((t) => <TripFolder key={t.id} trip={t} />) : <Panel className="text-sm text-muted-foreground">{g.none}</Panel>}
-          </section>
-        ))}</div>}
+        : found.length ? <div className="folder-all" style={{ "--total": all.length } as CSSProperties}>{found.map((t) => <TripFolder key={t.id} trip={t} />)}</div>
+        : <Panel><Empty title="No trips found" text="Try a trip name, a place or a friend's name." /></Panel>}
+      <p role="status" className="sr-only">{words.length > 0 && `${found.length} ${found.length === 1 ? "trip" : "trips"} found`}</p>
       {creating && <TripForm onClose={() => setCreating(false)} onSaved={(id) => go(`trips/${id}`)} />}
     </>
   );

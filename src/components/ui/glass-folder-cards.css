@@ -88,13 +88,11 @@
 .folder-add:active { transform: scale(0.93); }
 .folder-add:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
 
-/* Rows of folders. A group takes as many columns as it has folders, so short groups share a row. */
-.folder-groups, .folder-recent { --cols: 1; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 22px; align-items: start; }
-.folder-group { grid-column: span min(var(--count), var(--cols)); display: grid; grid-template-columns: subgrid; row-gap: 14px; }
-.folder-group > :first-child { grid-column: 1 / -1; margin: 0; }
-@media (min-width: 560px) { .folder-groups, .folder-recent { --cols: 2; } }
-@media (min-width: 900px) { .folder-groups { --cols: 3; } }
-@media (min-width: 1200px) { .folder-groups { --cols: 4; } .folder-recent { --cols: 3; } }
-@media (min-width: 1600px) { .folder-groups { --cols: clamp(4, var(--total), 5); } .folder-recent { --cols: 4; } }
+/* Rows of folders. */
+.folder-all, .folder-recent { --cols: 1; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 22px; align-items: start; }
+@media (min-width: 560px) { .folder-all, .folder-recent { --cols: 2; } }
+@media (min-width: 900px) { .folder-all { --cols: 3; } }
+@media (min-width: 1200px) { .folder-all { --cols: 4; } .folder-recent { --cols: 3; } }
+@media (min-width: 1600px) { .folder-all { --cols: clamp(4, var(--total), 5); } .folder-recent { --cols: 4; } }
 /* Three across: the fourth would sit alone on a second row. It is still under All trips. */
 @media (min-width: 1200px) and (max-width: 1599.98px) { .folder-recent > .folder:nth-of-type(4) { display: none; } }
