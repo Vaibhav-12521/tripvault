@@ -132,15 +132,16 @@ export function GlassSlider({ items, activeId, onSelect }: GlassSliderProps) {
           // Fingers and mice are handled above; this is for keyboards and screen readers.
           onClick={(e) => { if (e.detail === 0) onSelect(id); }}
           className={cn(
-            "relative flex h-9 items-center justify-center gap-1.5 rounded-full px-2.5 text-[13px] leading-none font-semibold outline-none transition-colors duration-150 sm:gap-2 sm:px-4 sm:text-sm",
+            "relative flex h-9 items-center justify-center gap-1.5 rounded-full px-2.5 max-[389px]:px-3.5 text-[13px] leading-none font-semibold outline-none transition-colors duration-150 sm:gap-2 sm:px-4 sm:text-sm",
             "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
             (over ?? active) === i ? "text-foreground" : "text-muted-foreground hover:text-foreground",
             disabled && "pointer-events-none opacity-40"
           )}
         >
           <span className={cn("flex items-center gap-1.5 transition-transform duration-200 ease-out sm:gap-2", over === i && "motion-safe:scale-108")}>
-            {Icon && <Icon className="size-4 shrink-0" />}
-            {label}
+            {Icon && <Icon className="size-4 shrink-0 max-[389px]:size-5" />}
+            {/* On the narrowest phones the icons stand alone, leaving room beside the bar. */}
+            <span className={cn(Icon && "max-[389px]:sr-only")}>{label}</span>
           </span>
           {badge && <span className="rounded-full bg-[var(--drop-low)] px-1.5 py-0.5 text-[10px] font-bold">{badge}</span>}
         </button>

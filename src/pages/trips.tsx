@@ -25,17 +25,22 @@ export function Trips() {
   return (
     <>
       <h1 className="sr-only">Trips</h1>
-      {/* Beside the navbar where there is room, under it on phones. */}
-      <div className="mb-5 flex items-center justify-between gap-3 min-[800px]:-mt-13">
+      {/* Level with the navbar. Where space is short, search is a round button that opens across the bar when tapped. */}
+      <div className="relative -mt-14 mb-5 flex h-11 items-center justify-between gap-3 md:-mt-13">
         {all.length > 0 && (
-          <div className="glass-panel relative h-11 min-w-0 flex-1 rounded-full focus-within:ring-2 focus-within:ring-ring max-w-sm min-[800px]:max-w-[min(24rem,calc(50%-180px))]">
-            <Search className="pointer-events-none absolute top-3.5 left-4 size-4" aria-hidden="true" />
-            <input type="search" aria-label="Search trips by name, place or friend" placeholder="Search trips" value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off"
-              className="size-full rounded-full bg-transparent pr-11 pl-10.5 outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden" />
-            {query && <button type="button" aria-label="Clear search" onClick={(e) => { setQuery(""); e.currentTarget.parentElement!.querySelector("input")!.focus(); }} className="absolute top-0 right-0 grid size-11 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"><X className="size-4" /></button>}
+          <div className="trip-search glass-panel group h-11 rounded-full focus-within:ring-2 focus-within:ring-ring">
+            <Search className="pointer-events-none absolute top-3.5 left-3.5 size-4" aria-hidden="true" />
+            <input type="search" aria-label="Search trips by name, place or friend" placeholder="Search trips" value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off" enterKeyHint="search"
+              onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+              className="size-full cursor-pointer rounded-full bg-transparent pr-11 pl-10 outline-none placeholder:text-muted-foreground focus:cursor-text [&::-webkit-search-cancel-button]:hidden" />
+            {/* Keeps the cursor in the box while pressed, so the box doesn't close before the tap counts. */}
+            <button type="button" aria-label={query ? "Clear search" : "Close search"} data-empty={!query || undefined} onPointerDown={(e) => e.preventDefault()}
+              onClick={(e) => { const box = e.currentTarget.parentElement!.querySelector("input")!; if (query) { setQuery(""); box.focus(); } else { box.blur(); e.currentTarget.blur(); } }}
+              className="absolute top-0 right-0 grid size-11 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"><X className="size-4" /></button>
+            {query && <i aria-hidden="true" className="trip-search-on absolute top-0 right-0 size-3 rounded-full bg-ring" />}
           </div>
         )}
-        <Button tone="primary" className="ml-auto" onClick={() => setCreating(true)}><Plus />New trip</Button>
+        <Button tone="primary" className="ml-auto max-sm:size-11 max-sm:px-0" title="New trip" onClick={() => setCreating(true)}><Plus /><span className="max-sm:sr-only">New trip</span></Button>
       </div>
       {!all.length ? <Panel><Empty title="No trips yet" text="Give it a name, add one or more places with dates, and pick who's going."><Button tone="primary" onClick={() => setCreating(true)}><Plus />New trip</Button></Empty></Panel>
         : found.length ? <div className="folder-all" style={{ "--total": all.length } as CSSProperties}>{found.map((t) => <TripFolder key={t.id} trip={t} />)}</div>

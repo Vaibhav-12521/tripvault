@@ -99,4 +99,15 @@
 @keyframes dim { from { opacity: 0; } }
 @keyframes arrive { from { transform: translateY(10px); } }
 @keyframes materialise { from { opacity: 0; transform: scale(0.95); } }
+/* The search box on Trips: a field beside the navbar, or a round button that opens over it. */
+@media (min-width: 800px) {
+  .trip-search { position: relative; flex: 1; max-width: min(24rem, calc(50% - 180px)); }
+  .trip-search-on, .trip-search > [data-empty] { display: none; }
+}
+@media (max-width: 799.98px) {
+  .trip-search { position: relative; width: 44px; }
+  .trip-search:not(:focus-within) { & > input { opacity: 0; } & > button { display: none; } }
+  .trip-search:focus-within { --panel: var(--sheet); position: absolute; inset-inline: 0; width: auto; z-index: 60; animation: unfold 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); & > .trip-search-on { display: none; } }
+}
+@keyframes unfold { from { clip-path: inset(-4px calc(100% - 44px) -4px -4px round 26px); } to { clip-path: inset(-4px round 26px); } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
