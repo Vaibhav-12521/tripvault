@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
-import { House, LogOut, Luggage, Map, User } from "lucide-react";
+import { House, Luggage, User } from "lucide-react";
 
-import { toast, Toasts } from "@/components/app/ui";
+import { Toasts } from "@/components/app/ui";
 import { NotchNav, type NotchItemData } from "@/components/ui/adaptive-notch-navigation-bar";
 import { go, useRoute } from "@/lib/route";
 import { Home } from "@/pages/home";
@@ -30,17 +30,6 @@ export default function App() {
         items={NAV_ITEMS}
         activeId={active}
         onActiveChange={go}
-        logo={
-          <div className="flex h-8.5 items-center gap-2">
-            <div className="glass-drop flex size-7 items-center justify-center rounded-[10px]"><Map className="size-4" /></div>
-            <span className="hidden text-sm font-bold tracking-tight sm:inline">TripVault</span>
-          </div>
-        }
-        rightContent={
-          <button type="button" aria-label="Sign out" onClick={() => toast("Signing out works once accounts are connected.")} className="flex h-8.5 items-center gap-1.5 rounded-full px-1 text-xs font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
-            <span className="hidden sm:inline">Sign out</span><LogOut className="size-4 sm:size-3.5" />
-          </button>
-        }
       >
         <main ref={top} key={place} className="mx-auto w-full max-w-6xl">
           {active === "home" && <Home />}

@@ -3,16 +3,11 @@
 import {
   forwardRef,
   useCallback,
-  useEffect,
   useId,
-  useMemo,
-  useRef,
   useState,
 } from "react";
 
 import { LayoutGroup, motion } from "framer-motion";
-
-import { Check, ChevronDown, ChevronUp } from "lucide-react";
 
 import type {
   ButtonHTMLAttributes,
@@ -156,7 +151,7 @@ export const NotchItem = forwardRef<HTMLButtonElement, NotchItemProps>(
         onClick={handleClick}
         onKeyDown={handleKeyDown}
         className={cn(
-          "relative flex h-9 cursor-pointer items-center gap-2 rounded-full px-3.5 text-sm font-medium transition-colors outline-none select-none",
+          "relative flex h-9 cursor-pointer items-center gap-2 rounded-full px-2.5 text-[13px] sm:px-3.5 sm:text-sm font-medium transition-colors outline-none select-none",
           "focus-visible:ring-2 dark:focus-visible:ring-zinc-400 focus-visible:ring-offset-1 focus-visible:ring-zinc-500",
           isActive
             ? "font-semibold dark:text-zinc-50 text-zinc-950"
@@ -178,7 +173,7 @@ export const NotchItem = forwardRef<HTMLButtonElement, NotchItemProps>(
           />
         )}
 
-        <span className="relative z-10 flex items-center gap-2">
+        <span className="relative z-10 flex items-center gap-1.5 sm:gap-2">
           {Icon && (
             <Icon
               className={cn(
@@ -204,61 +199,6 @@ export const NotchItem = forwardRef<HTMLButtonElement, NotchItemProps>(
 );
 
 NotchItem.displayName = "NotchItem";
-
-interface NotchDropdownItemProps {
-  item: NotchItemData;
-  isSelected: boolean;
-  onSelect: (id: string) => void;
-}
-
-function NotchDropdownItem({
-  item,
-  isSelected,
-  onSelect,
-}: NotchDropdownItemProps) {
-  const Icon = item.icon;
-
-  const handleClick = () => {
-    onSelect(item.id);
-  };
-
-  return (
-    <button
-      type="button"
-      role="option"
-      aria-selected={isSelected}
-      disabled={item.disabled}
-      onClick={handleClick}
-      className={cn(
-        "flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-left text-sm outline-none transition-colors select-none",
-        "focus-visible:ring-2 dark:focus-visible:ring-zinc-400 focus-visible:ring-zinc-500",
-        isSelected
-          ? "glass-drop font-semibold dark:text-zinc-50 text-zinc-950"
-          : "dark:text-zinc-200 dark:hover:bg-zinc-900 dark:hover:text-white dark:active:bg-zinc-800 text-zinc-700 hover:bg-zinc-300/60 hover:text-zinc-950 active:bg-zinc-300",
-        item.disabled && "cursor-not-allowed pointer-events-none opacity-40"
-      )}
-    >
-      <div className="flex items-center gap-2.5">
-        {Icon && (
-          <Icon
-            className={cn(
-              "size-4 shrink-0",
-              isSelected
-                ? "dark:text-zinc-50 text-zinc-950"
-                : "dark:text-zinc-200 text-zinc-700"
-            )}
-          />
-        )}
-
-        <span>{item.label}</span>
-      </div>
-
-      {isSelected && (
-        <Check className="size-3.5 dark:text-zinc-50 text-zinc-950" />
-      )}
-    </button>
-  );
-}
 
 export interface NotchNavProps extends HTMLAttributes<HTMLDivElement> {
   items: NotchItemData[];
@@ -287,15 +227,11 @@ export function NotchNav({
   className,
   ...props
 }: NotchNavProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
-
   const layoutGroupId = useId();
 
   const [internalActiveId, setInternalActiveId] = useState<string>(
     defaultActiveId || items[0]?.id || ""
   );
-
-  const [isDropdownOpen, setIsDropdownOpen] = useState<boolean>(false);
 
   const isBottom = position === "bottom";
 
@@ -304,50 +240,15 @@ export function NotchNav({
       ? controlledActiveId
       : internalActiveId;
 
-  const activeIndex = useMemo(() => {
-    const index = items.findIndex((item) => item.id === activeId);
-    return index >= 0 ? index : 0;
-  }, [items, activeId]);
-
-  const activeItem = items[activeIndex] || items[0];
-
   const handleSelect = useCallback(
     (id: string) => {
       if (controlledActiveId === undefined) {
         setInternalActiveId(id);
       }
-      setIsDropdownOpen(false);
       onActiveChange?.(id);
     },
     [controlledActiveId, onActiveChange]
   );
-
-  const handleToggleDropdown = useCallback(() => {
-    setIsDropdownOpen((prev) => !prev);
-  }, []);
-
-  const handleCloseDropdown = useCallback(() => {
-    setIsDropdownOpen(false);
-  }, []);
-
-  useEffect(() => {
-    const handleClickOutside = (event: globalThis.MouseEvent) => {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(event.target as Node)
-      ) {
-        setIsDropdownOpen(false);
-      }
-    };
-
-    if (isDropdownOpen) {
-      document.addEventListener("mousedown", handleClickOutside);
-    }
-
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
-  }, [isDropdownOpen]);
 
   return (
     <div
@@ -360,17 +261,6 @@ export function NotchNav({
       <LiquidGlass shape={frameShape} watch="[data-notch]" data-position={position} className="z-45" />
 
       <div data-panel className="relative flex h-full w-full flex-col rounded-none md:rounded-2xl text-foreground antialiased transition-colors duration-200">
-        <div
-          aria-hidden="true"
-          onClick={handleCloseDropdown}
-          className={cn(
-            "absolute inset-0 z-40 rounded-none md:rounded-2xl transition-opacity duration-200 ease-out xl:hidden",
-            isDropdownOpen
-              ? "pointer-events-auto bg-black/20 backdrop-blur-[2px] opacity-100 dark:bg-black/40"
-              : "pointer-events-none opacity-0"
-          )}
-        />
-
         {/* 1. Desktop Left Logo Notch */}
         {showLogo && logo && (
           <aside
@@ -390,16 +280,16 @@ export function NotchNav({
           </aside>
         )}
 
-        {/* 2. Desktop Center Menu Notch */}
+        {/* 2. Center Menu Notch, at every screen size */}
         <header
           role="tablist"
             data-notch
           aria-orientation="horizontal"
           className={cn(
-            "hidden xl:flex absolute left-1/2 -translate-x-1/2 z-50 h-11 px-4 text-zinc-950 dark:text-zinc-50 select-none transition-colors duration-200",
+            "flex absolute left-1/2 -translate-x-1/2 z-50 h-11 px-2 sm:px-4 text-zinc-950 dark:text-zinc-50 select-none transition-colors duration-200",
             isBottom
-              ? "bottom-0 rounded-t-[24px] md:items-end"
-              : "top-0 rounded-b-[24px] md:items-start"
+              ? "bottom-0 rounded-t-[24px] items-end"
+              : "top-0 rounded-b-[24px] items-start"
           )}
         >
 
@@ -439,106 +329,6 @@ export function NotchNav({
             </div>
           </aside>
         )}
-
-        {/* ========================================================================= */}
-        {/* TABLET & MOBILE VIEW (< 1280px): SINGLE COMPACT NOTCH ISLAND              */}
-        {/* ========================================================================= */}
-        <div
-          ref={containerRef}
-          data-notch
-          className={cn(
-            "xl:hidden absolute z-50 flex flex-col text-zinc-950 dark:text-zinc-50 select-none transition-colors duration-200",
-            "w-auto left-1/2 -translate-x-1/2 px-4",
-            isBottom
-              ? "bottom-0 rounded-t-[24px]"
-              : "top-0 rounded-b-[24px]"
-          )}
-        >
-
-          {/* Unified Horizontal Bar */}
-          <div
-            className={cn(
-              "w-auto xl:w-max lg:w-full flex h-10 sm:h-10 items-center justify-between gap-3 sm:gap-5",
-              isBottom ? "sm:items-baseline md:items-end" : "sm:items-baseline md:items-start"
-            )}
-          >
-            {/* Left Logo Slot */}
-            {showLogo && logo && (
-              <div className="flex shrink-0 items-center dark:text-zinc-50 text-zinc-950">
-                {logo}
-              </div>
-            )}
-
-            {/* Center Dropdown Page Trigger */}
-            <button
-              type="button"
-              aria-expanded={isDropdownOpen}
-              aria-haspopup="listbox"
-              aria-label="Toggle navigation menu"
-              onClick={handleToggleDropdown}
-              className="group flex h-8 sm:h-8.5 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full px-2.5 py-2.5 sm:p-2.5 text-xs sm:text-sm font-semibold dark:text-zinc-50 outline-none transition-colors dark:sm:hover:bg-zinc-800/60 focus-visible:ring-2 dark:focus-visible:ring-zinc-400 text-zinc-950 sm:hover:bg-zinc-300/60 focus-visible:ring-zinc-500"
-            >
-              {activeItem?.icon && (
-                <activeItem.icon className="size-3.5 sm:size-4 shrink-0 dark:text-zinc-200 text-zinc-700" />
-              )}
-
-              <span className="leading-none">{activeItem?.label}</span>
-
-              {isBottom ? (
-                <ChevronUp
-                  className={cn(
-                    "size-3.5 dark:text-zinc-200 transition-transform duration-200 text-zinc-700",
-                    isDropdownOpen && "rotate-180"
-                  )}
-                />
-              ) : (
-                <ChevronDown
-                  className={cn(
-                    "size-3.5 dark:text-zinc-200 transition-transform duration-200 text-zinc-700",
-                    isDropdownOpen && "rotate-180"
-                  )}
-                />
-              )}
-            </button>
-
-            {/* Right Action Slot */}
-            {showRightContent && rightContent && (
-              <div className="flex shrink-0 items-center justify-end dark:text-zinc-50 text-zinc-950 w-max">
-                {rightContent}
-              </div>
-            )}
-          </div>
-
-          {/* Expandable Dropdown Drawer */}
-          <div
-            role="listbox"
-            aria-label="Navigation options"
-            className={cn(
-              "grid transition-[grid-template-rows,opacity] duration-200 ease-out w-full",
-              isDropdownOpen
-                ? "grid-rows-[1fr] opacity-100"
-                : "grid-rows-[0fr] opacity-0 pointer-events-none"
-            )}
-          >
-            <div className="overflow-hidden">
-              <div
-                className={cn(
-                  "flex w-full flex-col gap-0.5 px-0.5",
-                  isBottom ? "pb-2 pt-1.5" : "pt-1.5 pb-2.5"
-                )}
-              >
-                {items.map((item) => (
-                  <NotchDropdownItem
-                    key={item.id}
-                    item={item}
-                    isSelected={item.id === activeId}
-                    onSelect={handleSelect}
-                  />
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
 
         {/* Scrollable Content Viewport */}
         <div
