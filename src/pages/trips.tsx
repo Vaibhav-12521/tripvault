@@ -25,9 +25,10 @@ export function Trips() {
   return (
     <>
       <h1 className="sr-only">Trips</h1>
-      <div className="mb-5 flex items-center justify-between gap-3">
+      {/* Beside the navbar where there is room, under it on phones. */}
+      <div className="mb-5 flex items-center justify-between gap-3 min-[800px]:-mt-13">
         {all.length > 0 && (
-          <div className="glass-panel relative h-11 min-w-0 flex-1 rounded-full focus-within:ring-2 focus-within:ring-ring sm:max-w-sm">
+          <div className="glass-panel relative h-11 min-w-0 flex-1 rounded-full focus-within:ring-2 focus-within:ring-ring max-w-sm min-[800px]:max-w-[min(24rem,calc(50%-180px))]">
             <Search className="pointer-events-none absolute top-3.5 left-4 size-4" aria-hidden="true" />
             <input type="search" aria-label="Search trips by name, place or friend" placeholder="Search trips" value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off"
               className="size-full rounded-full bg-transparent pr-11 pl-10.5 outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden" />
