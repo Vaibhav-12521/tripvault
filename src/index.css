@@ -1,34 +1,40 @@
 @import "tailwindcss";
+@import "@fontsource-variable/anek-latin";
+@import "@fontsource-variable/bodoni-moda/opsz.css";
 
 /* Follows the device unless a theme is picked in Profile. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 :root {
   color-scheme: light;
-  --foreground: #18203a; --muted-foreground: #38425f; --ring: #4a6aa8;
-  --wallpaper: url(/wallpaper-light.svg); --backdrop: #b9c9e4;
+  --display-face: "Bodoni Moda Variable", "Bodoni 72", Didot, Georgia, serif;
+  --foreground: #2a1c14; --muted-foreground: #58463a; --ring: #7d5a1c;
+  --wallpaper: url(/wallpaper-light.svg); --backdrop: #dcd3c2;
   /* The glass: almost clear, lit along its edge. */
-  --glass-body: linear-gradient(rgb(255 255 255 / 0.34), rgb(255 255 255 / 0.2));
-  --glass-lift: 1.06; --glass-edge: #fff; --glass-glow: rgb(255 255 255 / 0.5); --glass-shadow: rgb(38 54 98 / 0.26);
-  --panel: rgb(255 255 255 / 0.62); --sheet: #fff; --field: rgb(255 255 255 / 0.55); --line: rgb(40 60 110 / 0.16);
-  --primary: #34589c; --good: #07624a; --bad: #a32b22; --good-fill: #2f9f7c; --bad-fill: #d9705f;
+  --glass-body: linear-gradient(rgb(255 252 246 / 0.38), rgb(255 252 246 / 0.24));
+  --glass-lift: 1.05; --glass-edge: #fffdf8; --glass-glow: rgb(255 252 244 / 0.5); --glass-shadow: rgb(74 46 26 / 0.3);
+  --panel: rgb(255 252 246 / 0.66); --sheet: #fdf9f1; --field: rgb(255 252 246 / 0.55); --line: rgb(84 56 36 / 0.18);
+  --primary: #40557c; --good: #1f5f3f; --bad: #9c2f20; --good-fill: #5f8a5a; --bad-fill: #c4614a;
   --food: #4a78c4; --hotel: #d86a4c; --transport: #2fb39f; --activities: #d09a28; --shopping: #c873ac; --other: #558a38;
-  --drop: rgb(255 255 255 / 0.5); --drop-low: rgb(60 80 130 / 0.16);
+  --drop: rgb(255 252 246 / 0.52); --drop-low: rgb(110 74 44 / 0.16);
+  --paper: #fbf8f1; --paper-ticket: #f1e2c0; --paper-slip: #f0cfbf; --paper-ink: #33231a; --map-dim: transparent;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --foreground: #f6f8fd; --muted-foreground: #d3dbee; --ring: #a9c1f0;
-  --wallpaper: url(/wallpaper-dark.svg); --backdrop: #1d2c50;
-  --glass-body: linear-gradient(rgb(22 30 56 / 0.42), rgb(22 30 56 / 0.3));
-  --glass-lift: 1.08; --glass-edge: #dbe6ff; --glass-glow: rgb(200 216 255 / 0.2); --glass-shadow: rgb(3 7 20 / 0.5);
-  --panel: rgb(20 28 54 / 0.66); --sheet: #141c36; --field: rgb(214 226 255 / 0.09); --line: rgb(214 226 255 / 0.16);
-  --primary: #4d73ba; --good: #74e0b7; --bad: #ffab9c; --good-fill: #2f9f7c; --bad-fill: #d9705f;
+  --foreground: #f8f0e4; --muted-foreground: #d6c7b5; --ring: #e0b768;
+  --wallpaper: url(/wallpaper-dark.svg); --backdrop: #241914;
+  --glass-body: linear-gradient(rgb(34 23 17 / 0.46), rgb(34 23 17 / 0.32));
+  --glass-lift: 1.08; --glass-edge: #f2dcbd; --glass-glow: rgb(236 200 150 / 0.2); --glass-shadow: rgb(8 4 2 / 0.55);
+  --panel: rgb(32 22 17 / 0.7); --sheet: #211712; --field: rgb(244 222 192 / 0.08); --line: rgb(244 222 192 / 0.16);
+  --primary: #506690; --good: #a8d49a; --bad: #ffac98; --good-fill: #6f9a66; --bad-fill: #cc6b53;
   --food: #6b93db; --hotel: #d9694f; --transport: #2fb09c; --activities: #c08f36; --shopping: #cc6cab; --other: #5a9a42;
-  --drop: rgb(214 226 255 / 0.17); --drop-low: rgb(3 7 20 / 0.3);
-
+  --drop: rgb(244 222 192 / 0.15); --drop-low: rgb(8 4 2 / 0.32);
+  --paper: #ddd2bf; --paper-ticket: #cdb68c; --paper-slip: #c79a85; --paper-ink: #2b1c13; --map-dim: rgb(20 12 7 / 0.26);
 }
 
 @theme inline {
+  --font-display: var(--display-face);
+  --font-sans: "Anek Latin Variable", "Segoe UI", system-ui, sans-serif; --
   --color-background: var(--backdrop); --color-foreground: var(--foreground);
   --color-muted-foreground: var(--muted-foreground); --color-ring: var(--ring);
   --color-line: var(--line); --color-primary: var(--primary); --color-good: var(--good); --color-bad: var(--bad);

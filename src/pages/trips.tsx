@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import { ArrowLeft, ChevronRight, MapPin, Pencil, Plus, Trash2 } from "lucide-react";
 
 import { ExpenseForm, FriendForm, TripForm } from "@/components/app/forms";
-import { BudgetBar, CategorySplit, DueList, ExpenseList, PaymentList, TripCard } from "@/components/app/lists";
+import { BudgetBar, CategorySplit, DueList, ExpenseList, PaymentList, TripFolder } from "@/components/app/lists";
 import { Avatar, Button, Confirm, Dialog, Empty, Field, FormError, Money, PageHead, Panel, range, reason, SectionHead, toast } from "@/components/app/ui";
 import { go } from "@/lib/route";
 import { dues, endOf, ME, nameOf, newest, newestTrips, newId, personOf, removeFriend, removeTrip, savePerson, saveTrip, spentOn, standings, startOf, statusOf, sum, useData, type Person, type Trip } from "@/lib/store";
@@ -25,7 +25,7 @@ export function Trips() {
       {!all.length ? <Panel><Empty title="No trips yet" text="Give it a name, add one or more places with dates, and pick who's going."><Button tone="primary" onClick={() => setCreating(true)}><Plus />New trip</Button></Empty></Panel>
         : groups.map((g) => (g.list.length > 0 || g.none) && (
           <section key={g.title} className="mb-8"><SectionHead title={g.title} />
-            {g.list.length ? <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{g.list.map((t) => <TripCard key={t.id} trip={t} />)}</div> : <Panel className="py-4 text-sm text-muted-foreground sm:py-4">{g.none}</Panel>}
+            {g.list.length ? <div className="grid justify-items-center gap-x-7 gap-y-4 -mt-5 sm:grid-cols-2 sm:justify-items-start lg:grid-cols-3">{g.list.map((t) => <TripFolder key={t.id} trip={t} />)}</div> : <Panel className="py-4 text-sm text-muted-foreground sm:py-4">{g.none}</Panel>}
           </section>
         ))}
       {creating && <TripForm onClose={() => setCreating(false)} onSaved={(id) => go(`trips/${id}`)} />}
@@ -71,7 +71,7 @@ export function TripDetails({ id }: { id: string }) {
             <SectionHead title="Trip members"><Button small onClick={() => setForm("friends")}><Plus />Add friends</Button></SectionHead>
             <ul className="-mx-2 divide-y divide-line">{standings(d, trip).map((s) => (
               <li key={s.id}><button type="button" onClick={() => setMember(s.id)} className="flex w-full items-center gap-3 rounded-2xl px-2 py-2.5 text-left outline-none hover:bg-[var(--field)] focus-visible:ring-2 focus-visible:ring-ring"><Avatar person={personOf(d, s.id)} />
-                <span className="min-w-0 flex-1"><strong className="block font-medium wrap-anywhere">{nameOf(d, s.id)}</strong><span className="block text-[13px] text-muted-foreground">paid <Money paise={s.paid} /> · share <Money paise={s.share} /></span></span>
+                <span className="min-w-0 flex-1"><strong className="block font-medium wrap-anywhere">{nameOf(d, s.id)}</strong><span className="block text-[13px] text-muted-foreground">paid <Money paise={s.paid} />, share <Money paise={s.share} /></span></span>
                 {s.balance === 0 ? <span className="text-sm text-muted-foreground">settled</span> : <span className="text-right"><Money paise={s.balance} signed className="block font-semibold" /><span className="block text-[13px] text-muted-foreground">{s.balance > 0 ? "to get back" : "to pay"}</span></span>}<ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               </button></li>
             ))}</ul>
@@ -136,7 +136,7 @@ function Member({ trip, id, onClose }: { trip: Trip; id: string; onClose: () => 
   const person = personOf(d, id);
   const s = standings(d, trip).find((x) => x.id === id)!;
   const expenses = newest(d.expenses.filter((e) => e.trip === trip.id && (e.paidBy === id || e.shares[id] !== undefined)));
-  const contact = [person.phone, person.email].filter(Boolean).join(" · ");
+  const contact = [person.phone, person.email].filter(Boolean).join(", ");
   const leave = () => { try { saveTrip({ ...trip, members: trip.members.filter((x) => x !== id) }, `Took ${person.name} off ${trip.name}`); onClose(); } catch (x) { setError(reason(x)); } };
   const facts = [["Paid", s.paid, ""], ["Share", s.share, ""], [s.balance < 0 ? "Has to pay" : "Gets back", Math.abs(s.balance), s.balance < 0 ? "text-bad" : s.balance > 0 ? "text-good" : ""]] as const;
   return (

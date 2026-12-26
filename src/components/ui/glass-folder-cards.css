@@ -1,0 +1,89 @@
+.folder {
+  --px: 0; --py: 0;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --spring: cubic-bezier(0.34, 1.36, 0.5, 1);
+  --hinge: 0deg; --lift: 5px; --spread: 0px; --fan: 0deg; --stack: 15px;
+  position: relative; isolation: isolate; width: 100%; max-width: 380px;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (hover: hover) { .folder:hover { --hinge: -11deg; --lift: -26px; --spread: 7px; --fan: 1deg; --stack: 19px; } }
+.folder:has(:focus-visible) { --hinge: -11deg; --lift: -26px; --spread: 7px; --fan: 1deg; --stack: 19px; }
+.folder[data-open] { --hinge: -24deg; --lift: -66px; --spread: 16px; --fan: 1.6deg; --stack: 37px; z-index: 10; }
+
+.folder-stage { position: absolute; left: 0; top: 0; width: 340px; height: 272px; transform-origin: 0 0; }
+.folder-lean { position: absolute; inset: 0; transform: perspective(1400px) rotateX(calc(var(--py) * -2.5deg)) rotateY(calc(var(--px) * 3.5deg)); transition: transform 0.9s var(--ease); }
+.folder-shadow { position: absolute; inset: auto 18px -6px; height: 56px; border-radius: 40px; background: var(--glass-shadow); filter: blur(20px); }
+
+.folder-back { position: absolute; inset: 0; background: var(--backdrop); }
+.folder-map, .folder-route { position: absolute; left: 0; top: 0; width: 340px; height: 150px; max-width: none; }
+.folder-dim { position: absolute; inset: 0; background: var(--map-dim); }
+.folder-route path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-dasharray: 5 4; stroke-linecap: round; }
+.folder-route circle { fill: var(--paper); stroke: currentColor; stroke-width: 2.4; }
+.folder-edge, .folder-rim { position: absolute; left: 0; top: 0; width: 340px; max-width: none; overflow: visible; fill: none; pointer-events: none; }
+.folder-edge path { stroke: var(--glass-edge); stroke-opacity: 0.45; }
+
+.folder-front {
+  position: absolute; left: 0; top: 74px; width: 340px; height: 198px; z-index: 10; color: var(--foreground);
+  transform-origin: 50% 100%; transform: perspective(760px) rotateX(var(--hinge)); transition: transform 0.8s var(--spring);
+}
+.folder-frost {
+  position: absolute; inset: 0; mask-size: 100% 100%; backdrop-filter: blur(20px) saturate(1.4);
+  background:
+    radial-gradient(250px 190px at calc(50% + var(--px) * 46%) calc(30% + var(--py) * 40%), color-mix(in oklab, var(--glass-glow) 60%, transparent), transparent 70%),
+    linear-gradient(color-mix(in oklab, var(--sheet) 22%, transparent), color-mix(in oklab, var(--sheet) 66%, transparent) 42%, color-mix(in oklab, var(--sheet) 92%, transparent));
+}
+.folder-rim path { stroke-width: 2.4; }
+.folder-hit { position: absolute; inset: 0; border-radius: 22px; outline: none; }
+.folder-front:has(.folder-hit:focus-visible) .folder-rim path { stroke: var(--ring); stroke-width: 6; }
+
+.folder-figure { position: absolute; left: 24px; top: 20px; display: grid; font-size: 19px; font-weight: 600; line-height: 1.25; pointer-events: none; }
+.folder-figure > span:last-child:not(:first-child) { font-size: 13px; font-weight: 450; }
+.folder-label { position: absolute; left: 24px; right: 92px; bottom: 22px; pointer-events: none; }
+.folder-label h3 { font: 600 25px/1.08 var(--display-face); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; padding-block: 2px; }
+.folder-label p { margin-top: 5px; font-size: 14px; color: var(--muted-foreground); }
+.folder-label a { pointer-events: auto; border-radius: 4px; outline: none; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.folder-label p a { color: var(--foreground); font-weight: 600; text-decoration: underline; }
+.folder-label a:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+@media (hover: hover) { .folder-label a:hover { text-decoration: underline; } }
+
+.folder-papers { position: absolute; inset: 0; z-index: 5; pointer-events: none; clip-path: inset(-300px -300px 10px); }
+.folder-paper {
+  position: absolute; left: 34px; top: 96px; width: 272px; height: 184px; text-align: left; pointer-events: auto; outline: none;
+  filter: drop-shadow(0 5px 8px rgb(30 18 10 / 0.3));
+  transform-origin: 50% 100%;
+  transform: translate(calc(var(--jx) + var(--slot) * var(--spread)), calc(var(--lift) - var(--depth) * var(--stack))) rotate(calc(var(--jr) + var(--slot) * var(--fan)));
+  transition: transform 0.7s var(--spring) calc(var(--depth) * 40ms);
+}
+.folder:not([data-open]) .folder-paper { pointer-events: none; }
+.folder-paper[data-drop] { animation: paper-drop 0.85s var(--ease) both; }
+@keyframes paper-drop { 0% { translate: 0 -190px; rotate: -9deg; opacity: 0; } 35% { opacity: 1; } 72% { translate: 0 10px; rotate: 1deg; } 100% { translate: 0; rotate: 0deg; opacity: 1; } }
+.folder-paper:focus-visible .paper { box-shadow: inset 0 0 0 3px var(--ring); }
+@media (hover: hover) { .folder[data-open] .folder-paper:hover { translate: 0 -10px; } }
+.folder-paper { transition-property: transform, translate; transition-duration: 0.7s, 0.3s; }
+
+/* Paper stays paper in the dark, only less brightly lit. */
+.paper { display: block; height: 100%; padding: 12px 16px; background: var(--paper); color: var(--paper-ink); font-size: 14px; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.paper b { font-weight: 650; }
+.paper-row { display: flex; justify-content: space-between; gap: 12px; white-space: nowrap; }
+.paper-row > :first-child { overflow: hidden; text-overflow: ellipsis; }
+.paper-row > :last-child { flex: none; }
+.paper-ticket {
+  border-radius: 12px; background: var(--paper-ticket);
+  mask: radial-gradient(circle 7px at 0 44px, #0000 97%, #000) left / 51% 100% no-repeat, radial-gradient(circle 7px at 100% 44px, #0000 97%, #000) right / 51% 100% no-repeat;
+}
+.paper-ticket .paper-row:first-child { height: 32px; margin-bottom: 9px; border-bottom: 1.5px dashed color-mix(in oklab, var(--paper-ink) 45%, transparent); }
+.paper-receipt {
+  padding-top: 16px;
+  mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / 11px 6px repeat-x, linear-gradient(#000 0 0) bottom / 100% calc(100% - 5.5px) no-repeat;
+}
+.paper-slip { border-radius: 3px; background: repeating-linear-gradient(transparent 0 25px, color-mix(in oklab, var(--paper-ink) 16%, transparent) 25px 26px) 0 9px, var(--paper-slip); line-height: 26px; padding-top: 8px; }
+
+.folder-add {
+  position: absolute; right: 20px; bottom: 20px; z-index: 12; width: 54px; height: 54px; border-radius: 18px; display: grid; place-items: center;
+  background: linear-gradient(rgb(255 255 255 / 0.18), transparent 60%), var(--primary); color: #fff; outline: none;
+  box-shadow: inset 1px 1.5px 1px -0.5px rgb(255 255 255 / 0.6), inset 0 -3px 7px -2px rgb(20 10 5 / 0.45), 0 9px 16px -7px var(--glass-shadow);
+  transition: transform 0.3s var(--spring);
+}
+.folder-add svg { width: 24px; height: 24px; }
+.folder-add:active { transform: scale(0.93); }
+.folder-add:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }

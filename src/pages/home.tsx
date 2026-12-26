@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Bell, Plus } from "lucide-react";
 
 import { ExpenseForm, TripForm } from "@/components/app/forms";
-import { ActivityList, TripCard } from "@/components/app/lists";
+import { ActivityList, TripFolder } from "@/components/app/lists";
 import { Button, day, Empty, Money, PageHead, Panel, SectionHead } from "@/components/app/ui";
 import { formatPaise } from "@/lib/money";
 import { go } from "@/lib/route";
@@ -21,30 +21,24 @@ export function Home() {
     ...(d.settings.overBudget ? d.trips.filter((t) => t.budget !== null && statusOf(t) !== "past" && spentOn(d, t.id) > t.budget).map((t) => ({ text: `${t.name} is ${formatPaise(spentOn(d, t.id) - t.budget!)} over budget.`, to: `trips/${t.id}` })) : []),
   ].filter((x) => !!x);
 
-  const stats = [
-    { label: "Total trips", value: d.trips.length, to: "trips" },
-    { label: "Total travel expenses", value: <Money paise={sum(d.expenses.map((e) => e.amount))} />, to: "trips" },
-    { label: "Upcoming trips", value: upcoming.length, to: "trips" },
-    { label: "Total friends", value: d.friends.length, to: "trips" },
-  ];
+  const counts = [["Total trips", d.trips.length], ["Upcoming trips", upcoming.length], ["Total friends", d.friends.length]] as const;
   return (
     <>
       <PageHead title={d.me.name ? `Hi ${d.me.name.split(" ")[0]}` : "Home"}>
         {d.trips.length > 0 && <Button onClick={() => setForm("expense")}><Plus />Add expense</Button>}
         <Button tone="primary" onClick={() => setForm("trip")}><Plus />New trip</Button>
       </PageHead>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {stats.map((s) => (
-          <a key={s.label} href={`#/${s.to}`} className="glass-panel rounded-[26px] p-4 outline-none transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-ring sm:p-5">
-            <span className="block text-sm text-muted-foreground">{s.label}</span><strong className="mt-1 block text-2xl font-bold tracking-tight sm:text-3xl">{s.value}</strong>
-          </a>
-        ))}
-      </div>
-      {notices.length > 0 && <Panel className="mt-3 py-2 sm:py-2" aria-label="Notifications"><ul className="divide-y divide-line">{notices.map((n) => <li key={n.text}><a href={`#/${n.to}`} className="flex min-h-12 items-center gap-3 rounded-xl py-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"><Bell className="size-4 shrink-0" aria-hidden="true" />{n.text}</a></li>)}</ul></Panel>}
+      <Panel className="py-0 sm:py-0">
+        <dl className="flex flex-wrap items-end gap-x-7 gap-y-4 py-5 sm:gap-x-10">
+          <div className="grow basis-60"><dt className="text-muted-foreground">Total travel expenses</dt><dd className="text-5xl leading-none font-semibold tracking-tight sm:text-6xl"><Money paise={sum(d.expenses.map((e) => e.amount))} /></dd></div>
+          <div className="flex items-end gap-x-6 sm:gap-x-10">{counts.map(([label, n]) => <div key={label} className="flex flex-col"><dt className="text-sm text-muted-foreground">{label}</dt><dd className="text-3xl leading-none font-semibold tabular-nums">{n}</dd></div>)}</div>
+        </dl>
+        {notices.length > 0 && <ul aria-label="Reminders" className="divide-y divide-line border-t border-line">{notices.map((n) => <li key={n.text}><a href={`#/${n.to}`} className="flex min-h-12 items-center gap-3 rounded-xl py-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"><Bell className="size-4 shrink-0" aria-hidden="true" />{n.text}</a></li>)}</ul>}
+      </Panel>
       <div data-tall className="mt-7 grid items-start gap-6 lg:grid-cols-[1.4fr_1fr]">
         <div>
           <SectionHead title="Recent trips">{d.trips.length > 0 && <Button small tone="quiet" onClick={() => go("trips")}>All trips</Button>}</SectionHead>
-          {d.trips.length ? <div className="grid gap-3 sm:grid-cols-2">{newestTrips(d.trips).slice(0, 4).map((t) => <TripCard key={t.id} trip={t} />)}</div>
+          {d.trips.length ? <div className="grid justify-items-center gap-x-7 gap-y-4 -mt-5 sm:grid-cols-2 sm:justify-items-start">{newestTrips(d.trips).slice(0, 4).map((t) => <TripFolder key={t.id} trip={t} />)}</div>
             : <Panel><Empty title="No trips yet" text="Create your first trip, add your friends, then log what everyone pays."><Button tone="primary" onClick={() => setForm("trip")}><Plus />New trip</Button></Empty></Panel>}
         </div>
         <div>

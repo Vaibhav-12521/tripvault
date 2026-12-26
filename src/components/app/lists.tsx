@@ -2,27 +2,42 @@
 import { useState } from "react";
 import { ArrowRight, Pencil, Trash2 } from "lucide-react";
 
-import { CATEGORIES, endOf, ME, nameOf, personOf, removeExpense, removePayment, spentOn, startOf, sum, useData } from "@/lib/store";
+import { CATEGORIES, endOf, ME, dues, nameOf, newest, personOf, removeExpense, removePayment, spentOn, startOf, sum, useData } from "@/lib/store";
 import type { Activity, Expense, Payment, Trip } from "@/lib/store";
+import { formatPaise } from "@/lib/money";
+import { go } from "@/lib/route";
 import type { Transfer } from "@/lib/settle";
+import { GlassFolder, type FolderPaper } from "@/components/ui/glass-folder-cards";
 import { ExpenseForm, PaymentForm } from "./forms";
-import { Avatar, Button, CategoryIcon, Confirm, day, Dialog, Empty, Faces, Meter, Money, range } from "./ui";
+import { Avatar, Button, CategoryIcon, Confirm, day, Dialog, Empty, Meter, Money, range } from "./ui";
 
-export const route = (t: Trip) => t.stops.map((s) => s.place).join(" → ");
+const PLACES = (t: Trip) => t.stops.map((s) => s.place).join(", ");
 
-export function TripCard({ trip }: { trip: Trip }) {
+/** A trip as a folder of its own papers: the ticket, who owes what, and the latest receipt. */
+export function TripFolder({ trip }: { trip: Trip }) {
   const d = useData();
+  const [adding, setAdding] = useState(false);
   const spent = spentOn(d, trip.id);
+  const last = newest(d.expenses.filter((e) => e.trip === trip.id))[0];
+  const owed = dues(d, trip);
+  const over = trip.budget !== null && spent > trip.budget;
+  const dates = range(startOf(trip), endOf(trip));
+  const people = trip.members.length === 1 ? "Just you" : `${trip.members.length} people`;
+  const papers: FolderPaper[] = [
+    { id: trip.id, kind: "ticket", label: `Ticket: ${PLACES(trip)}, ${dates}`, content: <><span className="paper-row"><b>{PLACES(trip)}</b><span>{people}</span></span>{trip.stops.slice(0, 4).map((s, i) => <span key={i} className="paper-row"><span>{s.place}</span><span>{range(s.start, s.end)}</span></span>)}</> },
+    ...(spent ? [{ id: trip.id + "slip", kind: "slip" as const, label: owed.length ? "Who still has to pay" : "Everyone is settled", content: owed.length ? <>{owed.slice(0, 4).map((x) => <span key={x.from + x.to} className="paper-row"><span>{nameOf(d, x.from)} {x.from === ME ? "pay" : "pays"} {x.to === ME ? "you" : nameOf(d, x.to)}</span><b><Money paise={x.amount} /></b></span>)}</> : <b>Everyone is settled</b> }] : []),
+    ...(last ? [{ id: last.id, kind: "receipt" as const, label: `Latest expense: ${last.title}, ${formatPaise(last.amount)}`, content: <><span className="paper-row"><b>{last.title}</b><b><Money paise={last.amount} /></b></span><span className="paper-row"><span>{nameOf(d, last.paidBy)} paid</span><span>{day(last.date)}</span></span>{last.shares[ME] !== undefined && <span className="paper-row"><span>Your share</span><Money paise={last.shares[ME]} /></span>}</> }] : []),
+  ];
   return (
-    <a href={`#/trips/${trip.id}`} className="glass-panel flex flex-col gap-3 rounded-[28px] p-5 outline-none transition-transform duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.99]">
-      <span>
-        <strong className="block text-lg leading-tight font-semibold tracking-tight wrap-anywhere">{trip.name}</strong>
-        <span className="mt-1 block text-sm wrap-anywhere text-muted-foreground">{route(trip)}</span>
-        <span className="block text-sm text-muted-foreground">{range(startOf(trip), endOf(trip))}</span>
-      </span>
-      <span className="mt-auto flex items-center justify-between gap-3"><Faces people={trip.members.map((id) => personOf(d, id))} /><Money paise={spent} className="text-lg font-semibold" /></span>
-      {trip.budget !== null && <BudgetBar spent={spent} budget={trip.budget} />}
-    </a>
+    <>
+      <GlassFolder
+        title={trip.name} href={`#/trips/${trip.id}`} seed={trip.id} stops={trip.stops.length} papers={papers} detail={dates}
+        figure={<Money paise={spent} />}
+        figureNote={trip.budget !== null && (over ? <span className="font-semibold text-bad"><Money paise={spent - trip.budget} /> over</span> : <>of <Money paise={trip.budget} /></>)}
+        onPaper={() => go(`trips/${trip.id}`)} addLabel={`Add an expense to ${trip.name}`} onAdd={() => setAdding(true)}
+      />
+      {adding && <ExpenseForm tripId={trip.id} onClose={() => setAdding(false)} />}
+    </>
   );
 }
 
@@ -49,7 +64,7 @@ export function ExpenseList({ expenses, who = ME }: { expenses: Expense[]; who?:
           <li key={e.id}>
             <button type="button" onClick={() => setOpen(e.id)} className="flex w-full items-center gap-3 rounded-2xl px-2 py-3 text-left outline-none hover:bg-[var(--field)] focus-visible:ring-2 focus-visible:ring-ring">
               <CategoryIcon id={e.category} />
-              <span className="min-w-0 flex-1"><strong className="block font-medium wrap-anywhere">{e.title}</strong><span className="block text-[13px] text-muted-foreground">{nameOf(d, e.paidBy)} paid · {day(e.date)}</span></span>
+              <span className="min-w-0 flex-1"><strong className="block font-medium wrap-anywhere">{e.title}</strong><span className="block text-[13px] text-muted-foreground">{nameOf(d, e.paidBy)} paid on {day(e.date)}</span></span>
               <span className="text-right"><Money paise={e.amount} className="block font-semibold" />{e.shares[who] !== undefined && <span className="block text-[13px] whitespace-nowrap text-muted-foreground">{who === ME ? "your" : "their"} share <Money paise={e.shares[who]} /></span>}</span>
             </button>
           </li>
@@ -58,7 +73,7 @@ export function ExpenseList({ expenses, who = ME }: { expenses: Expense[]; who?:
       {open && mode === "view" && (
         <Dialog title={open.title} onClose={close}>
           <p className="text-4xl font-bold tracking-tight"><Money paise={open.amount} /></p>
-          <p className="mt-1 text-sm text-muted-foreground">{nameOf(d, open.paidBy)} paid on {day(open.date)} · {CATEGORIES.find((c) => c.id === open.category)!.label} · {d.trips.find((t) => t.id === open.trip)?.name}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{nameOf(d, open.paidBy)} paid on {day(open.date)}. {CATEGORIES.find((c) => c.id === open.category)!.label}, {d.trips.find((t) => t.id === open.trip)?.name}</p>
           {open.note && <p className="mt-3 wrap-anywhere">{open.note}</p>}
           <h3 className="mt-5 text-sm font-semibold">Split {open.split === "equal" ? "equally" : "by exact amounts"}</h3>
           <ul className="mt-1 divide-y divide-line">{Object.entries(open.shares).map(([id, n]) => <li key={id} className="flex items-center gap-3 py-2.5"><Avatar person={personOf(d, id)} size="sm" /><span className="min-w-0 flex-1 wrap-anywhere">{nameOf(d, id)}</span><Money paise={n} className="font-medium" /></li>)}</ul>
@@ -71,13 +86,13 @@ export function ExpenseList({ expenses, who = ME }: { expenses: Expense[]; who?:
   );
 }
 
-export function DueList({ dues }: { dues: (Transfer & { trip: Trip })[] }) {
+export function DueList({ dues: list }: { dues: (Transfer & { trip: Trip })[] }) {
   const d = useData();
   const [paying, setPaying] = useState<(Transfer & { trip: Trip }) | null>(null);
   return (
     <>
       <ul className="divide-y divide-line">
-        {dues.map((x) => (
+        {list.map((x) => (
           <li key={x.trip.id + x.from + x.to} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3.5">
             <span className="flex min-w-[210px] flex-1 items-center gap-2.5">
               <Avatar person={personOf(d, x.from)} size="sm" /><ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><Avatar person={personOf(d, x.to)} size="sm" />
@@ -100,7 +115,7 @@ export function PaymentList({ payments }: { payments: Payment[] }) {
       <ul className="divide-y divide-line">
         {payments.map((p) => (
           <li key={p.id} className="flex items-center gap-3 py-3">
-            <span className="min-w-0 flex-1"><span className="block font-medium wrap-anywhere">{nameOf(d, p.from)} paid {p.to === ME ? "you" : nameOf(d, p.to)}</span><span className="block text-[13px] text-muted-foreground">{day(p.date)} · {p.method}</span></span>
+            <span className="min-w-0 flex-1"><span className="block font-medium wrap-anywhere">{nameOf(d, p.from)} paid {p.to === ME ? "you" : nameOf(d, p.to)}</span><span className="block text-[13px] text-muted-foreground">{day(p.date)}, {p.method}</span></span>
             <Money paise={p.amount} className="font-semibold" />
             <Button small tone="quiet" className="w-9 px-0" aria-label="Remove this payment" title="Remove" onClick={() => setRemoving(p)}><Trash2 /></Button>
           </li>
@@ -129,5 +144,5 @@ const stamp = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short",
 const ago = (at: number) => { const m = Math.round((at - Date.now()) / 60000); return m > -1 ? "just now" : m > -60 ? relative.format(m, "minute") : m > -1440 ? relative.format(Math.round(m / 60), "hour") : stamp.format(at); };
 export function ActivityList({ items }: { items: Activity[] }) {
   const d = useData();
-  return <ul className="divide-y divide-line">{items.map((a) => { const trip = d.trips.find((t) => t.id === a.trip); return <li key={a.id} className="py-2.5"><p className="wrap-anywhere">{a.text}</p><p className="text-[13px] text-muted-foreground">{ago(a.at)}{trip && <> · <a className="underline-offset-2 hover:underline" href={`#/trips/${trip.id}`}>{trip.name}</a></>}</p></li>; })}</ul>;
+  return <ul className="divide-y divide-line">{items.map((a) => { const trip = d.trips.find((t) => t.id === a.trip); return <li key={a.id} className="py-2.5"><p className="wrap-anywhere">{a.text}</p><p className="text-[13px] text-muted-foreground">{ago(a.at)}{trip && <>, <a className="underline-offset-2 hover:underline" href={`#/trips/${trip.id}`}>{trip.name}</a></>}</p></li>; })}</ul>;
 }

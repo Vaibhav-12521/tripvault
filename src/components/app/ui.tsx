@@ -31,7 +31,7 @@ export function PageHead({ title, children, back }: { title: string; children?: 
     <header className="mb-5">
       {back}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-bold tracking-tight text-balance wrap-anywhere sm:text-4xl">{title}</h1>
+        <h1 className="font-display text-4xl leading-[1.05] font-semibold text-balance wrap-anywhere sm:text-5xl">{title}</h1>
         {children && <div className="flex flex-wrap gap-2">{children}</div>}
       </div>
     </header>
@@ -100,14 +100,6 @@ export function Avatar({ person, size = "md" }: { person: Person; size?: "sm" | 
   const tint = [...person.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % TINTS.length;
   return <span aria-hidden="true" className={cn("grid shrink-0 place-items-center rounded-full font-semibold uppercase", TINTS[tint], { sm: "size-7 text-[11px]", md: "size-10 text-sm", lg: "size-16 text-xl" }[size])}>{letters}</span>;
 }
-export function Faces({ people }: { people: Person[] }) {
-  return (
-    <span className="flex items-center">
-      {people.slice(0, 5).map((p) => <span key={p.id} className="-mr-1.5 rounded-full ring-2 ring-[var(--panel)]"><Avatar person={p} size="sm" /></span>)}
-      <span className="ml-3.5 text-[13px] text-muted-foreground">{people.length === 1 ? "Just you" : `${people.length} people`}</span>
-    </span>
-  );
-}
 
 const CATEGORY_ICONS: Record<Category, LucideIcon> = { food: Utensils, hotel: BedDouble, transport: Bus, activities: Ticket, shopping: ShoppingBag, other: Ellipsis };
 export function CategoryIcon({ id }: { id: Category }) {
@@ -137,7 +129,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
       className="glass-panel m-auto max-h-[calc(100dvh-24px)] w-[min(560px,calc(100vw-24px))] overflow-y-auto overscroll-contain rounded-[32px] text-foreground [--panel:color-mix(in_oklab,var(--backdrop)_30%,var(--sheet))]">
       <div className="p-5 sm:p-7">
         <div className="mb-5 flex items-start justify-between gap-3">
-          <h2 id={heading} className="text-xl font-bold tracking-tight wrap-anywhere">{title}</h2>
+          <h2 id={heading} className="font-display text-2xl leading-tight font-semibold wrap-anywhere">{title}</h2>
           <button type="button" aria-label="Close" onClick={() => ref.current!.close()} className={cn("glass-drop -mt-1 -mr-1 grid size-9 shrink-0 place-items-center rounded-full", focus)}><X className="size-4" /></button>
         </div>
         {children}

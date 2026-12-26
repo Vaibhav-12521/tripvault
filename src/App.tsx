@@ -21,7 +21,7 @@ export default function App() {
   const place = `${active}/${id}`;
   useEffect(() => {
     top.current!.parentElement!.scrollTop = 0;
-    document.title = `${NAV_ITEMS.find((n) => n.id === active)!.label} · TripVault`;
+    document.title = `${NAV_ITEMS.find((n) => n.id === active)!.label}, TripVault`;
   }, [place, active]);
 
   return (
