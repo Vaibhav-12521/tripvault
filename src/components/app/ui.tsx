@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { BedDouble, Bus, Ellipsis, ShoppingBag, Ticket, Utensils, X, type LucideIcon } from "lucide-react";
 
 import { formatPaise } from "@/lib/money";
@@ -13,10 +14,10 @@ export function Button({ tone = "plain", small, className, ...props }: ButtonHTM
     <button
       type="button"
       className={cn(
-        "inline-flex shrink-0 items-center justify-center gap-2 rounded-full font-semibold whitespace-nowrap transition-transform active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 [&_svg]:size-4",
+        "inline-flex shrink-0 items-center justify-center gap-2 rounded-full font-semibold whitespace-nowrap transition-[scale,filter,background-color] duration-200 active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 [&_svg]:size-4",
         focus,
         small ? "h-9 px-3.5 text-[13px]" : "h-11 px-5 text-sm",
-        { plain: "glass-drop", primary: "glass-primary", quiet: "hover:bg-[var(--drop)]", bad: "glass-drop text-bad" }[tone],
+        { plain: "glass-drop hover:bg-[var(--drop-hover)]", primary: "glass-primary hover:brightness-110", quiet: "hover:bg-[var(--drop)]", bad: "glass-drop text-bad hover:bg-[var(--drop-hover)]" }[tone],
         className
       )}
       {...props}
@@ -24,15 +25,15 @@ export function Button({ tone = "plain", small, className, ...props }: ButtonHTM
   );
 }
 
-export const Panel = ({ className, ...props }: React.HTMLAttributes<HTMLElement>) => <section className={cn("glass-panel min-w-0 rounded-[28px] p-5 sm:p-6", className)} {...props} />;
+export const Panel = ({ className, ...props }: React.HTMLAttributes<HTMLElement>) => <section className={cn("glass-panel glass-lit round-panel min-w-0 p-4.5 sm:p-5", className)} {...props} />;
 
 export function PageHead({ title, children, back }: { title: string; children?: ReactNode; back?: ReactNode }) {
   return (
-    <header className="mb-5">
+    <header className="mb-4">
       {back}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-4xl leading-[1.05] font-semibold text-balance wrap-anywhere sm:text-5xl">{title}</h1>
-        {children && <div className="flex flex-wrap gap-2">{children}</div>}
+        {children && <div className="flex flex-wrap justify-end gap-2 max-sm:grow">{children}</div>}
       </div>
     </header>
   );
@@ -81,12 +82,15 @@ export function Select({ label, hideLabel, className, children, ...props }: Sele
 }
 
 export function Segments<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { id: T; label: string }[]; onChange: (v: T) => void }) {
+  const pill = useId();
+  const still = useReducedMotion();
   return (
     <div role="group" aria-label={label} className="flex max-w-full gap-1 overflow-x-auto rounded-full bg-[var(--field)] p-1 [scrollbar-width:none]">
       {options.map((o) => (
         <button key={o.id} type="button" aria-pressed={value === o.id} onClick={() => onChange(o.id)}
-          className={cn("h-10 flex-1 rounded-full px-4 text-sm font-semibold whitespace-nowrap", focus, value === o.id ? "glass-drop" : "text-muted-foreground hover:text-foreground")}>
-          {o.label}
+          className={cn("relative h-10 flex-1 rounded-full px-4 text-sm font-semibold whitespace-nowrap transition-colors", focus, value !== o.id && "text-muted-foreground hover:text-foreground")}>
+          {value === o.id && <motion.span layoutId={pill} transition={still ? { duration: 0 } : { type: "spring", duration: 0.4, bounce: 0.15 }} className="glass-drop absolute inset-0 rounded-full" />}
+          <span className="relative">{o.label}</span>
         </button>
       ))}
     </div>
@@ -126,11 +130,11 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
   useEffect(() => { if (!ref.current!.open) ref.current!.showModal(); }, []);
   return (
     <dialog ref={ref} aria-labelledby={heading} onClose={onClose} onMouseDown={(e) => { if (e.target === ref.current) ref.current!.close(); }}
-      className="glass-panel m-auto max-h-[calc(100dvh-24px)] w-[min(560px,calc(100vw-24px))] overflow-y-auto overscroll-contain rounded-[32px] text-foreground [--panel:color-mix(in_oklab,var(--backdrop)_30%,var(--sheet))]">
+      className="glass-panel m-auto max-h-[calc(100dvh-24px)] w-[min(560px,calc(100vw-24px))] overflow-y-auto overscroll-contain round-sheet text-foreground [--panel:color-mix(in_oklab,var(--sheet)_90%,transparent)]">
       <div className="p-5 sm:p-7">
         <div className="mb-5 flex items-start justify-between gap-3">
           <h2 id={heading} className="font-display text-2xl leading-tight font-semibold wrap-anywhere">{title}</h2>
-          <button type="button" aria-label="Close" onClick={() => ref.current!.close()} className={cn("glass-drop -mt-1 -mr-1 grid size-9 shrink-0 place-items-center rounded-full", focus)}><X className="size-4" /></button>
+          <button type="button" aria-label="Close" onClick={() => ref.current!.close()} className={cn("glass-drop -mt-1 -mr-1 transition-[scale,background-color] duration-200 hover:bg-[var(--drop-hover)] active:scale-[0.94] grid size-9 shrink-0 place-items-center rounded-full", focus)}><X className="size-4" /></button>
         </div>
         {children}
       </div>

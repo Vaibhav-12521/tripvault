@@ -16,6 +16,7 @@
   --panel: rgb(255 252 246 / 0.66); --sheet: #fdf9f1; --field: rgb(255 252 246 / 0.55); --line: rgb(84 56 36 / 0.18);
   --primary: #40557c; --good: #1f5f3f; --bad: #9c2f20; --good-fill: #5f8a5a; --bad-fill: #c4614a;
   --food: #4a78c4; --hotel: #d86a4c; --transport: #2fb39f; --activities: #d09a28; --shopping: #c873ac; --other: #558a38;
+  --sheen: rgb(255 255 255 / 0.34); --drop-hover: rgb(255 252 246 / 0.8);
   --drop: rgb(255 252 246 / 0.52); --drop-low: rgb(110 74 44 / 0.16);
   --paper: #fbf8f1; --paper-ticket: #f1e2c0; --paper-slip: #f0cfbf; --paper-ink: #33231a; --map-dim: transparent;
 }
@@ -28,13 +29,14 @@
   --panel: rgb(32 22 17 / 0.7); --sheet: #211712; --field: rgb(244 222 192 / 0.08); --line: rgb(244 222 192 / 0.16);
   --primary: #506690; --good: #a8d49a; --bad: #ffac98; --good-fill: #6f9a66; --bad-fill: #cc6b53;
   --food: #6b93db; --hotel: #d9694f; --transport: #2fb09c; --activities: #c08f36; --shopping: #cc6cab; --other: #5a9a42;
+  --sheen: rgb(244 222 192 / 0.09); --drop-hover: rgb(244 222 192 / 0.24);
   --drop: rgb(244 222 192 / 0.15); --drop-low: rgb(8 4 2 / 0.32);
   --paper: #ddd2bf; --paper-ticket: #cdb68c; --paper-slip: #c79a85; --paper-ink: #2b1c13; --map-dim: rgb(20 12 7 / 0.26);
 }
 
 @theme inline {
   --font-display: var(--display-face);
-  --font-sans: "Anek Latin Variable", "Segoe UI", system-ui, sans-serif; --
+  --font-sans: "Anek Latin Variable", "Segoe UI", system-ui, sans-serif;
   --color-background: var(--backdrop); --color-foreground: var(--foreground);
   --color-muted-foreground: var(--muted-foreground); --color-ring: var(--ring);
   --color-line: var(--line); --color-primary: var(--primary); --color-good: var(--good); --color-bad: var(--bad);
@@ -42,13 +44,26 @@
 
 /* Glass thick enough to read on: panels and dialogs. */
 @utility glass-panel {
-  background: var(--panel);
+  background: linear-gradient(160deg, var(--sheen), transparent 34%), var(--panel);
   backdrop-filter: blur(22px) saturate(1.5);
   box-shadow:
     inset 1px 1.5px 1px -0.5px var(--glass-edge),
     inset -1px -1px 1px -0.5px color-mix(in oklab, var(--glass-edge) 60%, transparent),
     0 14px 30px -14px var(--glass-shadow);
 }
+/* Light that follows the mouse across a panel, under its text. */
+@utility glass-lit {
+  position: relative; isolation: isolate;
+  &::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; corner-shape: inherit; pointer-events: none;
+    background: radial-gradient(340px circle at var(--mx, 50%) var(--my, 0), var(--glass-glow), transparent 72%);
+    opacity: 0; transition: opacity 0.45s;
+  }
+  @media (hover: hover) { &:hover::before { opacity: 0.6; } }
+}
+/* One set of corners: dialogs, then panels, then what sits inside them. Smoother than a plain arc where supported. */
+@utility round-sheet { border-radius: 32px; @supports (corner-shape: squircle) { border-radius: 40px; corner-shape: superellipse(1.45); } }
+@utility round-panel { border-radius: 26px; @supports (corner-shape: squircle) { border-radius: 33px; corner-shape: superellipse(1.45); } }
 @utility glass-primary {
   background: linear-gradient(rgb(255 255 255 / 0.2), transparent 60%), var(--primary);
   color: #fff;
@@ -78,7 +93,10 @@
   input, select, textarea { font-size: 16px; } /* smaller text makes iPhones zoom in */
   option { background: var(--backdrop); }
   dialog[open] { animation: materialise 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
-  dialog::backdrop { background: rgb(10 16 36 / 0.35); backdrop-filter: blur(3px); }
+  dialog::backdrop { background: rgb(24 14 8 / 0.42); animation: dim 0.24s; } /* the dialog's own glass does the blurring */
+  .page { animation: arrive 0.36s cubic-bezier(0.2, 0.8, 0.2, 1); } /* moves only: fading would switch the glass off */
 }
+@keyframes dim { from { opacity: 0; } }
+@keyframes arrive { from { transform: translateY(10px); } }
 @keyframes materialise { from { opacity: 0; transform: scale(0.95); } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }

@@ -100,7 +100,7 @@ function placeStops(seed: number, count: number) {
 }
 
 /* ---------- the folder, drawn at 340 × 272 and scaled to fit ---------- */
-const W = 340, H = 272, HEADROOM = 44, FRONT_H = 198;
+const W = 340, H = 272, HEADROOM = 8, FRONT_H = 198;
 const BACK = "M0 56A22 22 0 0 1 22 34L146 34C170 34 172 0 198 0L318 0A22 22 0 0 1 340 22L340 250A22 22 0 0 1 318 272L22 272A22 22 0 0 1 0 250Z";
 const FRONT = "M0 22A22 22 0 0 1 22 0L118 0C144 0 146 32 172 32L318 32A22 22 0 0 1 340 54L340 176A22 22 0 0 1 318 198L22 198A22 22 0 0 1 0 176Z";
 const FRONT_MASK = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="340" height="198" viewBox="0 0 340 198"><path d="${FRONT}"/></svg>`)}")`;

@@ -24,6 +24,19 @@ export default function App() {
     document.title = `${NAV_ITEMS.find((n) => n.id === active)!.label}, TripVault`;
   }, [place, active]);
 
+  // The panel under the mouse catches the light where the mouse is.
+  useEffect(() => {
+    const light = (e: PointerEvent) => {
+      const panel = e.pointerType === "mouse" && (e.target as Element).closest<HTMLElement>(".glass-lit");
+      if (!panel) return;
+      const box = panel.getBoundingClientRect();
+      panel.style.setProperty("--mx", `${e.clientX - box.left}px`);
+      panel.style.setProperty("--my", `${e.clientY - box.top}px`);
+    };
+    document.addEventListener("pointermove", light, { passive: true });
+    return () => document.removeEventListener("pointermove", light);
+  }, []);
+
   return (
     <>
       <NotchNav
@@ -31,7 +44,7 @@ export default function App() {
         activeId={active}
         onActiveChange={go}
       >
-        <main ref={top} key={place} className="mx-auto w-full max-w-6xl">
+        <main ref={top} key={place} className="page mx-auto w-full max-w-[1800px]">
           {active === "home" && <Home />}
           {active === "trips" && (id ? <TripDetails id={id} /> : <Trips />)}
           {active === "profile" && <Profile />}

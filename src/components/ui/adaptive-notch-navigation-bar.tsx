@@ -150,7 +150,7 @@ export function NotchNav({
   return (
     <div
       className={cn(
-        "fixed inset-0 h-screen w-screen overflow-hidden scene p-0 md:p-2 transition-colors duration-200",
+        "fixed inset-x-0 top-0 h-dvh overflow-hidden scene p-0 md:p-2 transition-colors duration-200",
         className
       )}
       {...props}
@@ -214,8 +214,8 @@ export function NotchNav({
         {/* Scrollable Content Viewport */}
         <div
           className={cn(
-            "relative w-full h-full overflow-y-auto overflow-x-hidden overscroll-contain [scrollbar-gutter:stable] rounded-none md:rounded-2xl px-3 sm:px-4 md:px-6",
-            isBottom ? "pt-3 pb-17.5" : "pt-17.5 pb-12"
+            "relative w-full h-full overflow-y-auto overflow-x-hidden overscroll-contain [scrollbar-gutter:stable_both-edges] rounded-none md:rounded-2xl px-3 sm:px-4 lg:px-5",
+            isBottom ? "pt-3 pb-17.5" : "pt-16 pb-8"
           )}
         >
           {children}

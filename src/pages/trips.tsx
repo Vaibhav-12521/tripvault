@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { FormEvent } from "react";
+import type { CSSProperties, FormEvent } from "react";
 import { ArrowLeft, ChevronRight, MapPin, Pencil, Plus, Trash2 } from "lucide-react";
 
 import { ExpenseForm, FriendForm, TripForm } from "@/components/app/forms";
@@ -8,7 +8,7 @@ import { Avatar, Button, Confirm, Dialog, Empty, Field, FormError, Money, PageHe
 import { go } from "@/lib/route";
 import { dues, endOf, ME, nameOf, newest, newestTrips, newId, personOf, removeFriend, removeTrip, savePerson, saveTrip, spentOn, standings, startOf, statusOf, sum, useData, type Person, type Trip } from "@/lib/store";
 
-const BackLink = ({ to, children }: { to: string; children: string }) => <a href={`#/${to}`} className="mb-2 inline-flex min-h-9 items-center gap-1.5 rounded-lg text-sm font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"><ArrowLeft className="size-4" />{children}</a>;
+const BackLink = ({ to, children }: { to: string; children: string }) => <a href={`#/${to}`} className="mb-1 inline-flex min-h-9 items-center gap-1.5 rounded-lg text-sm font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"><ArrowLeft className="size-4" />{children}</a>;
 
 export function Trips() {
   const d = useData();
@@ -23,11 +23,11 @@ export function Trips() {
     <>
       <PageHead title="Trips"><Button tone="primary" onClick={() => setCreating(true)}><Plus />New trip</Button></PageHead>
       {!all.length ? <Panel><Empty title="No trips yet" text="Give it a name, add one or more places with dates, and pick who's going."><Button tone="primary" onClick={() => setCreating(true)}><Plus />New trip</Button></Empty></Panel>
-        : groups.map((g) => (g.list.length > 0 || g.none) && (
-          <section key={g.title} className="mb-8"><SectionHead title={g.title} />
-            {g.list.length ? <div className="grid justify-items-center gap-x-7 gap-y-4 -mt-5 sm:grid-cols-2 sm:justify-items-start lg:grid-cols-3">{g.list.map((t) => <TripFolder key={t.id} trip={t} />)}</div> : <Panel className="py-4 text-sm text-muted-foreground sm:py-4">{g.none}</Panel>}
+        : <div className="folder-groups" style={{ "--total": groups.reduce((n, g) => n + (g.list.length || (g.none ? 1 : 0)), 0) } as CSSProperties}>{groups.map((g) => (g.list.length > 0 || g.none) && (
+          <section key={g.title} className="folder-group" style={{ "--count": g.list.length || 1 } as CSSProperties}><SectionHead title={g.title} />
+            {g.list.length ? g.list.map((t) => <TripFolder key={t.id} trip={t} />) : <Panel className="text-sm text-muted-foreground">{g.none}</Panel>}
           </section>
-        ))}
+        ))}</div>}
       {creating && <TripForm onClose={() => setCreating(false)} onSaved={(id) => go(`trips/${id}`)} />}
     </>
   );
@@ -47,11 +47,11 @@ export function TripDetails({ id }: { id: string }) {
     <>
       <PageHead title={trip.name} back={<BackLink to="trips">Trips</BackLink>}>
         <Button aria-label="Delete trip" title="Delete trip" className="w-11 px-0" onClick={() => setForm("delete")}><Trash2 /></Button>
-        <Button onClick={() => setForm("edit")}><Pencil />Edit</Button>
-        <Button tone="primary" onClick={() => setForm("expense")}><Plus />Add expense</Button>
+        <Button className="max-sm:flex-1" onClick={() => setForm("edit")}><Pencil />Edit</Button>
+        <Button tone="primary" className="max-sm:flex-1" onClick={() => setForm("expense")}><Plus />Add expense</Button>
       </PageHead>
-      <div className="grid items-start gap-4 *:min-w-0 lg:grid-cols-[1fr_1.35fr]">
-        <div className="grid gap-4 *:min-w-0">
+      <div className="grid items-start gap-4 *:min-w-0 md:grid-cols-[1fr_1.2fr] md:grid-rows-[auto_1fr] xl:grid-cols-[1fr_1.1fr_1.6fr] xl:grid-rows-none">
+        <div className="grid gap-4 *:min-w-0 max-md:contents">
           <Panel>
             <p className="text-sm text-muted-foreground">{range(startOf(trip), endOf(trip))}</p>
             <p className="mt-1 mb-3 text-4xl font-bold tracking-tight"><Money paise={spent} /></p>
@@ -67,6 +67,8 @@ export function TripDetails({ id }: { id: string }) {
               <li key={i} className="relative flex gap-3 pb-4 last:pb-0"><span className="glass-drop z-1 grid size-8 shrink-0 place-items-center rounded-full"><MapPin className="size-4" /></span>{i < trip.stops.length - 1 && <i className="absolute top-8 bottom-0 left-[15.5px] w-px bg-[var(--line)]" />}<span className="min-w-0"><strong className="block font-medium wrap-anywhere">{s.place}</strong><span className="block text-[13px] text-muted-foreground">{range(s.start, s.end)}</span></span></li>
             ))}</ol>
           </Panel>
+        </div>
+        <div className="grid gap-4 *:min-w-0 max-md:contents">
           <Panel>
             <SectionHead title="Trip members"><Button small onClick={() => setForm("friends")}><Plus />Add friends</Button></SectionHead>
             <ul className="-mx-2 divide-y divide-line">{standings(d, trip).map((s) => (
@@ -76,15 +78,15 @@ export function TripDetails({ id }: { id: string }) {
               </button></li>
             ))}</ul>
           </Panel>
+          {expenses.length > 0 && <Panel className="max-md:order-last"><SectionHead title="By category" /><CategorySplit expenses={expenses} /></Panel>}
         </div>
-        <div className="grid gap-4 *:min-w-0">
+        <div className="grid gap-4 *:min-w-0 max-md:contents md:max-xl:col-start-2 md:max-xl:row-span-2 md:max-xl:row-start-1">
           <Panel>
             <SectionHead title="Settle up" />
             {owed.length ? <DueList dues={owed} /> : <p className="text-sm text-muted-foreground">{spent ? "Everyone is settled." : "Who pays whom shows up here once there are expenses."}</p>}
           </Panel>
           <Panel><SectionHead title="Expense history" />{expenses.length ? <ExpenseList expenses={expenses} /> : <Empty title="No expenses yet" text="Add the first one and TripVault splits it for you." />}</Panel>
           <Panel><SectionHead title="Payment history" />{payments.length ? <PaymentList payments={payments} /> : <p className="text-sm text-muted-foreground">Payments you mark as paid are kept here.</p>}</Panel>
-          {expenses.length > 0 && <Panel><SectionHead title="By category" /><CategorySplit expenses={expenses} /></Panel>}
         </div>
       </div>
       {form === "edit" && <TripForm trip={trip} onClose={() => setForm(null)} />}
