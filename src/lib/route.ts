@@ -6,6 +6,6 @@ const read = () => location.hash.replace(/^#\/?/, "");
 export function useRoute() {
   const path = useSyncExternalStore((f) => { addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, read);
   const [page = "", id = ""] = path.split("/");
-  return { page: page || "dashboard", id };
+  return { page: page || "home", id };
 }
 export const go = (path: string) => { location.hash = "/" + path; };

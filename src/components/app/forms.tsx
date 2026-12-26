@@ -93,12 +93,12 @@ export function TripForm({ trip, onClose, onSaved }: { trip?: Trip; onClose: () 
   );
 }
 
-export function ExpenseForm({ expense, tripId, onClose }: { expense?: Expense; tripId?: string; onClose: () => void }) {
+export function ExpenseForm({ expense, tripId, paidBy, onClose }: { expense?: Expense; tripId?: string; paidBy?: string; onClose: () => void }) {
   const d = useData();
   const trips = newestTrips(d.trips);
   const [trip, setTrip] = useState(() => trips.find((t) => t.id === (expense?.trip ?? tripId)) ?? trips[0]);
   const [amount, setAmount] = useState(expense ? plainRupees(expense.amount) : "");
-  const [e, set] = useState(() => ({ title: expense?.title ?? "", category: (expense?.category ?? "food") as Category, paidBy: expense?.paidBy ?? ME, date: expense?.date ?? today(), split: expense?.split ?? ("equal" as const), note: expense?.note ?? "" }) as Pick<Expense, "title" | "category" | "paidBy" | "date" | "split" | "note">);
+  const [e, set] = useState(() => ({ title: expense?.title ?? "", category: (expense?.category ?? "food") as Category, paidBy: expense?.paidBy ?? paidBy ?? ME, date: expense?.date ?? today(), split: expense?.split ?? ("equal" as const), note: expense?.note ?? "" }) as Pick<Expense, "title" | "category" | "paidBy" | "date" | "split" | "note">);
   const [on, setOn] = useState<string[]>(expense ? Object.keys(expense.shares) : trip.members);
   const [exact, setExact] = useState<Record<string, string>>(() => (expense?.split === "exact" ? Object.fromEntries(Object.entries(expense.shares).map(([id, n]) => [id, plainRupees(n)])) : {}));
 

@@ -1,28 +1,24 @@
 import { useEffect, useRef } from "react";
-import { LayoutDashboard, LogOut, Luggage, Map, Receipt, User, Users } from "lucide-react";
+import { House, LogOut, Luggage, Map, User } from "lucide-react";
 
 import { toast, Toasts } from "@/components/app/ui";
 import { NotchNav, type NotchItemData } from "@/components/ui/adaptive-notch-navigation-bar";
 import { go, useRoute } from "@/lib/route";
-import { Dashboard } from "@/pages/dashboard";
-import { Expenses } from "@/pages/expenses";
-import { FriendProfile, Friends } from "@/pages/friends";
+import { Home } from "@/pages/home";
 import { Profile } from "@/pages/profile";
 import { TripDetails, Trips } from "@/pages/trips";
 
 const NAV_ITEMS: NotchItemData[] = [
-  { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { id: "home", label: "Home", icon: House },
   { id: "trips", label: "Trips", icon: Luggage },
-  { id: "expenses", label: "Expenses", icon: Receipt },
-  { id: "friends", label: "Friends", icon: Users },
   { id: "profile", label: "Profile", icon: User },
 ];
 
 export default function App() {
   const { page, id } = useRoute();
-  const active = NAV_ITEMS.some((n) => n.id === page) ? page : "dashboard";
+  const active = NAV_ITEMS.some((n) => n.id === page) ? page : "home";
   const top = useRef<HTMLElement>(null);
-  const place = active === "expenses" ? active : `${active}/${id}`;
+  const place = `${active}/${id}`;
   useEffect(() => {
     top.current!.parentElement!.scrollTop = 0;
     document.title = `${NAV_ITEMS.find((n) => n.id === active)!.label} · TripVault`;
@@ -47,10 +43,8 @@ export default function App() {
         }
       >
         <main ref={top} key={place} className="mx-auto w-full max-w-6xl">
-          {active === "dashboard" && <Dashboard />}
+          {active === "home" && <Home />}
           {active === "trips" && (id ? <TripDetails id={id} /> : <Trips />)}
-          {active === "expenses" && <Expenses view={id} />}
-          {active === "friends" && (id ? <FriendProfile id={id} /> : <Friends />)}
           {active === "profile" && <Profile />}
         </main>
       </NotchNav>

@@ -37,7 +37,7 @@ export function Profile() {
           <Panel><SectionHead title="Password and login" /><p className="mb-4 text-sm text-muted-foreground">There is no login yet, so there is no password to change. These start working once accounts are connected.</p><div className="flex flex-wrap gap-2"><Button disabled><KeyRound />Change password</Button><Button disabled><LogOut />Log out</Button></div></Panel>
         </div>
         <div className="grid gap-4 *:min-w-0">
-          <Panel><SectionHead title="Notifications" /><p className="text-sm text-muted-foreground">Shown on your dashboard.</p>
+          <Panel><SectionHead title="Notifications" /><p className="text-sm text-muted-foreground">Shown on your Home page.</p>
             <ul className="mt-1 divide-y divide-line">{NOTICES.map((n) => <li key={n.id}><label className="flex min-h-16 items-center gap-4 py-2"><span className="flex-1"><span className="block font-medium">{n.label}</span><span className="block text-[13px] text-muted-foreground">{n.text}</span></span>
               <input type="checkbox" role="switch" checked={d.settings[n.id]} onChange={(e) => saveSettings({ [n.id]: e.target.checked })} className="relative h-7 w-12 shrink-0 appearance-none rounded-full bg-[var(--line)] outline-none transition-colors before:absolute before:top-0.5 before:left-0.5 before:size-6 before:rounded-full before:bg-white before:shadow-md before:transition-transform checked:bg-primary checked:before:translate-x-5 focus-visible:ring-2 focus-visible:ring-ring" /></label></li>)}</ul>
           </Panel>

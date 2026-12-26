@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
 import { BedDouble, Bus, Ellipsis, ShoppingBag, Ticket, Utensils, X, type LucideIcon } from "lucide-react";
 
@@ -148,10 +148,13 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
 
 /** Asks before something is deleted. */
 export function Confirm({ title, text, action, onYes, onClose }: { title: string; text: string; action: string; onYes: () => void; onClose: () => void }) {
+  const [error, setError] = useState("");
+  const yes = () => { try { onYes(); onClose(); } catch (e) { setError(reason(e)); } };
   return (
     <Dialog title={title} onClose={onClose}>
-      <p className="text-pretty text-muted-foreground">{text}</p>
-      <div className="mt-6 flex justify-end gap-2"><Button autoFocus onClick={onClose}>Cancel</Button><Button tone="bad" onClick={() => { if (attempt(onYes)) onClose(); }}>{action}</Button></div>
+      <p className="mb-4 text-pretty text-muted-foreground">{text}</p>
+      <FormError text={error} />
+      <div className="mt-6 flex justify-end gap-2"><Button autoFocus onClick={onClose}>Cancel</Button><Button tone="bad" onClick={yes}>{action}</Button></div>
     </Dialog>
   );
 }
@@ -159,26 +162,24 @@ export function Confirm({ title, text, action, onYes, onClose }: { title: string
 export const FormError = ({ text }: { text: string }) => (text ? <p role="alert" className="rounded-2xl bg-[color-mix(in_oklab,var(--bad-fill)_20%,transparent)] px-4 py-3 text-sm font-medium text-bad">{text}</p> : null);
 
 /* ---------- short messages ---------- */
-let message: { text: string; bad?: boolean; id: number } | null = null;
+let message: { text: string; id: number } | null = null;
 const watchers = new Set<() => void>();
 let timer = 0;
-export function toast(text: string, bad = false) {
-  message = { text, bad, id: Date.now() };
+export function toast(text: string) {
+  message = { text, id: Date.now() };
   watchers.forEach((f) => f());
   clearTimeout(timer);
-  timer = window.setTimeout(() => { message = null; watchers.forEach((f) => f()); }, bad ? 6000 : 3500);
+  timer = window.setTimeout(() => { message = null; watchers.forEach((f) => f()); }, 3500);
 }
 export function Toasts() {
   const m = useSyncExternalStore((f) => { watchers.add(f); return () => void watchers.delete(f); }, () => message);
-  return <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-6 z-60 flex justify-center">{m && <p key={m.id} className="rounded-full bg-foreground px-5 py-3 text-sm font-semibold text-[var(--backdrop)] shadow-xl [animation:materialise_.24s]">{m.text}</p>}</div>;
+  const ref = useRef<HTMLDivElement>(null);
+  // A popover, so it also shows above an open dialog.
+  useEffect(() => { const el = ref.current!; if (el.matches(":popover-open")) el.hidePopover(); if (m) el.showPopover(); }, [m]);
+  return <div ref={ref} popover="manual" role="status" className="pointer-events-none inset-x-4 top-auto bottom-6 m-0 w-auto justify-center overflow-visible border-0 bg-transparent p-0 open:flex">{m && <p key={m.id} className="rounded-full bg-foreground px-5 py-3 text-sm font-semibold text-[var(--backdrop)] shadow-xl [animation:materialise_.24s]">{m.text}</p>}</div>;
 }
 
 export const reason = (e: unknown) => (e instanceof Problem ? e.message : "This couldn't be saved. Your browser's storage may be full or blocked.");
-/** Runs a change; on failure says why and returns false. */
-export function attempt(change: () => void, done?: string) {
-  try { change(); if (done) toast(done); return true; } catch (e) { toast(reason(e), true); return false; }
-}
-
 const dayText = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 export const day = (iso: string) => dayText.format(new Date(iso));
 export const range = (a: string, b: string) => (a === b ? day(a) : dayText.formatRange(new Date(a), new Date(b)));

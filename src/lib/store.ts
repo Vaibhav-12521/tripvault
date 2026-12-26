@@ -96,7 +96,6 @@ export function standings(d: Data, trip: Trip): Standing[] {
   });
 }
 export const dues = (d: Data, trip: Trip): Transfer[] => settle(standings(d, trip).map(({ id, balance }) => ({ id, balance })));
-export const allDues = (d: Data, trips = d.trips) => trips.flatMap((trip) => dues(d, trip).map((t) => ({ ...t, trip })));
 export const spentOn = (d: Data, trip: string) => sum(d.expenses.filter((e) => e.trip === trip).map((e) => e.amount));
 
 /* ---------- changing ---------- */
@@ -108,7 +107,7 @@ export function equalShares(amount: number, people: string[]): Record<string, nu
   return Object.fromEntries(people.map((id, i) => [id, base + (i < amount - base * people.length ? 1 : 0)]));
 }
 
-export function saveTrip(trip: Trip) {
+export function saveTrip(trip: Trip, text?: string) {
   if (!trip.name.trim()) throw new Problem("Give the trip a name.");
   if (!trip.stops.length || trip.stops.some((s) => !s.place.trim())) throw new Problem("Every stop needs a place.");
   if (trip.stops.some((s) => !s.start || !s.end)) throw new Problem("Every stop needs its dates.");
@@ -121,7 +120,7 @@ export function saveTrip(trip: Trip) {
   if (gone) throw new Problem(`${nameOf(data, gone)} has expenses or payments on this trip, so they have to stay on it.`);
   const stops = [...trip.stops].map((s) => ({ ...s, place: s.place.trim() })).sort((a, b) => a.start.localeCompare(b.start));
   const old = data.trips.some((t) => t.id === trip.id);
-  commit({ trips: put(data.trips, { ...trip, name: trip.name.trim(), stops }) }, `${old ? "Changed" : "Created"} the trip ${trip.name.trim()}`, trip.id);
+  commit({ trips: put(data.trips, { ...trip, name: trip.name.trim(), stops }) }, text ?? `${old ? "Changed" : "Created"} the trip ${trip.name.trim()}`, trip.id);
 }
 export function removeTrip(trip: Trip) {
   commit(

@@ -6,33 +6,30 @@ import { ActivityList, TripCard } from "@/components/app/lists";
 import { Button, day, Empty, Money, PageHead, Panel, SectionHead } from "@/components/app/ui";
 import { formatPaise } from "@/lib/money";
 import { go } from "@/lib/route";
-import { allDues, ME, newestTrips, spentOn, startOf, statusOf, sum, today, useData } from "@/lib/store";
+import { ME, newestTrips, spentOn, standings, startOf, statusOf, sum, today, useData } from "@/lib/store";
 
-export function Dashboard() {
+export function Home() {
   const d = useData();
   const [form, setForm] = useState<"trip" | "expense" | null>(null);
   const upcoming = d.trips.filter((t) => statusOf(t) === "upcoming").sort((a, b) => startOf(a).localeCompare(startOf(b)));
-  const dues = allDues(d);
-  const owe = sum(dues.filter((x) => x.from === ME).map((x) => x.amount));
-  const owed = sum(dues.filter((x) => x.to === ME).map((x) => x.amount));
+  const mine = d.trips.map((trip) => ({ trip, balance: standings(d, trip).find((s) => s.id === ME)?.balance ?? 0 }));
 
   const days = upcoming[0] ? Math.round((Date.parse(startOf(upcoming[0])) - Date.parse(today())) / 864e5) : Infinity;
   const notices = [
     d.settings.tripSoon && days <= 7 && { text: `${upcoming[0].name} starts ${days === 1 ? "tomorrow" : `in ${days} days`}, on ${day(startOf(upcoming[0]))}.`, to: `trips/${upcoming[0].id}` },
-    d.settings.unpaid && owe > 0 && { text: `You owe ${formatPaise(owe)}.`, to: "expenses/settle" },
-    d.settings.unpaid && owed > 0 && { text: `Friends owe you ${formatPaise(owed)}.`, to: "expenses/settle" },
+    ...(d.settings.unpaid ? mine.filter((x) => x.balance).map(({ trip, balance }) => ({ text: balance < 0 ? `You owe ${formatPaise(-balance)} on ${trip.name}.` : `Friends owe you ${formatPaise(balance)} on ${trip.name}.`, to: `trips/${trip.id}` })) : []),
     ...(d.settings.overBudget ? d.trips.filter((t) => t.budget !== null && statusOf(t) !== "past" && spentOn(d, t.id) > t.budget).map((t) => ({ text: `${t.name} is ${formatPaise(spentOn(d, t.id) - t.budget!)} over budget.`, to: `trips/${t.id}` })) : []),
   ].filter((x) => !!x);
 
   const stats = [
     { label: "Total trips", value: d.trips.length, to: "trips" },
-    { label: "Total travel expenses", value: <Money paise={sum(d.expenses.map((e) => e.amount))} />, to: "expenses" },
+    { label: "Total travel expenses", value: <Money paise={sum(d.expenses.map((e) => e.amount))} />, to: "trips" },
     { label: "Upcoming trips", value: upcoming.length, to: "trips" },
-    { label: "Total friends", value: d.friends.length, to: "friends" },
+    { label: "Total friends", value: d.friends.length, to: "trips" },
   ];
   return (
     <>
-      <PageHead title={d.me.name ? `Hi ${d.me.name.split(" ")[0]}` : "Dashboard"}>
+      <PageHead title={d.me.name ? `Hi ${d.me.name.split(" ")[0]}` : "Home"}>
         {d.trips.length > 0 && <Button onClick={() => setForm("expense")}><Plus />Add expense</Button>}
         <Button tone="primary" onClick={() => setForm("trip")}><Plus />New trip</Button>
       </PageHead>

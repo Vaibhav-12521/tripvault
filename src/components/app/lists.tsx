@@ -36,7 +36,7 @@ export function BudgetBar({ spent, budget }: { spent: number; budget: number }) 
   );
 }
 
-export function ExpenseList({ expenses, showTrip, who = ME }: { expenses: Expense[]; showTrip?: boolean; who?: string }) {
+export function ExpenseList({ expenses, who = ME }: { expenses: Expense[]; who?: string }) {
   const d = useData();
   const [openId, setOpen] = useState<string | null>(null);
   const [mode, setMode] = useState<"view" | "edit" | "delete">("view");
@@ -49,7 +49,7 @@ export function ExpenseList({ expenses, showTrip, who = ME }: { expenses: Expens
           <li key={e.id}>
             <button type="button" onClick={() => setOpen(e.id)} className="flex w-full items-center gap-3 rounded-2xl px-2 py-3 text-left outline-none hover:bg-[var(--field)] focus-visible:ring-2 focus-visible:ring-ring">
               <CategoryIcon id={e.category} />
-              <span className="min-w-0 flex-1"><strong className="block font-medium wrap-anywhere">{e.title}</strong><span className="block text-[13px] text-muted-foreground">{nameOf(d, e.paidBy)} paid · {day(e.date)}{showTrip && ` · ${d.trips.find((t) => t.id === e.trip)?.name}`}</span></span>
+              <span className="min-w-0 flex-1"><strong className="block font-medium wrap-anywhere">{e.title}</strong><span className="block text-[13px] text-muted-foreground">{nameOf(d, e.paidBy)} paid · {day(e.date)}</span></span>
               <span className="text-right"><Money paise={e.amount} className="block font-semibold" />{e.shares[who] !== undefined && <span className="block text-[13px] whitespace-nowrap text-muted-foreground">{who === ME ? "your" : "their"} share <Money paise={e.shares[who]} /></span>}</span>
             </button>
           </li>
@@ -71,7 +71,7 @@ export function ExpenseList({ expenses, showTrip, who = ME }: { expenses: Expens
   );
 }
 
-export function DueList({ dues, showTrip }: { dues: (Transfer & { trip: Trip })[]; showTrip?: boolean }) {
+export function DueList({ dues }: { dues: (Transfer & { trip: Trip })[] }) {
   const d = useData();
   const [paying, setPaying] = useState<(Transfer & { trip: Trip }) | null>(null);
   return (
@@ -81,7 +81,7 @@ export function DueList({ dues, showTrip }: { dues: (Transfer & { trip: Trip })[
           <li key={x.trip.id + x.from + x.to} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3.5">
             <span className="flex min-w-[210px] flex-1 items-center gap-2.5">
               <Avatar person={personOf(d, x.from)} size="sm" /><ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><Avatar person={personOf(d, x.to)} size="sm" />
-              <span className="min-w-0"><span className="block wrap-anywhere"><strong className="font-semibold">{nameOf(d, x.from)}</strong> {x.from === ME ? "pay" : "pays"} <strong className="font-semibold">{x.to === ME ? "you" : nameOf(d, x.to)}</strong></span>{showTrip && <span className="block text-[13px] text-muted-foreground">{x.trip.name}</span>}</span>
+              <span className="min-w-0"><span className="block wrap-anywhere"><strong className="font-semibold">{nameOf(d, x.from)}</strong> {x.from === ME ? "pay" : "pays"} <strong className="font-semibold">{x.to === ME ? "you" : nameOf(d, x.to)}</strong></span></span>
             </span>
             <span className="ml-auto flex items-center gap-3"><Money paise={x.amount} className="text-lg font-semibold" /><Button small onClick={() => setPaying(x)}>Mark as paid</Button></span>
           </li>
@@ -92,7 +92,7 @@ export function DueList({ dues, showTrip }: { dues: (Transfer & { trip: Trip })[
   );
 }
 
-export function PaymentList({ payments, showTrip }: { payments: Payment[]; showTrip?: boolean }) {
+export function PaymentList({ payments }: { payments: Payment[] }) {
   const d = useData();
   const [removing, setRemoving] = useState<Payment | null>(null);
   return (
@@ -100,7 +100,7 @@ export function PaymentList({ payments, showTrip }: { payments: Payment[]; showT
       <ul className="divide-y divide-line">
         {payments.map((p) => (
           <li key={p.id} className="flex items-center gap-3 py-3">
-            <span className="min-w-0 flex-1"><span className="block font-medium wrap-anywhere">{nameOf(d, p.from)} paid {p.to === ME ? "you" : nameOf(d, p.to)}</span><span className="block text-[13px] text-muted-foreground">{day(p.date)} · {p.method}{showTrip && ` · ${d.trips.find((t) => t.id === p.trip)?.name}`}</span></span>
+            <span className="min-w-0 flex-1"><span className="block font-medium wrap-anywhere">{nameOf(d, p.from)} paid {p.to === ME ? "you" : nameOf(d, p.to)}</span><span className="block text-[13px] text-muted-foreground">{day(p.date)} · {p.method}</span></span>
             <Money paise={p.amount} className="font-semibold" />
             <Button small tone="quiet" className="w-9 px-0" aria-label="Remove this payment" title="Remove" onClick={() => setRemoving(p)}><Trash2 /></Button>
           </li>
