@@ -19,7 +19,8 @@ export const METHODS = ["UPI", "Cash", "Bank transfer", "Card"];
 export const ME = "me";
 export interface Person { id: string; name: string; email: string; phone: string }
 export interface Stop { place: string; start: string; end: string }
-export interface Trip { id: string; name: string; stops: Stop[]; budget: number | null; members: string[] }
+/** `budgets` is what each person plans to spend. With it, `budget` is always their sum; older trips have only `budget`, one amount for the group. */
+export interface Trip { id: string; name: string; stops: Stop[]; budget: number | null; budgets?: Record<string, number>; members: string[] }
 export interface Expense {
   id: string; trip: string; title: string; amount: number; category: Category; paidBy: string; date: string;
   split: "equal" | "exact"; shares: Record<string, number>; note: string;
@@ -81,7 +82,11 @@ export const newestTrips = (trips: Trip[]) => [...trips].sort((a, b) => startOf(
 export const newest = <T extends { date: string }>(list: T[]) => list.map((x, i) => ({ x, i })).sort((a, b) => b.x.date.localeCompare(a.x.date) || b.i - a.i).map(({ x }) => x);
 export const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
 
-export interface Standing { id: string; paid: number; share: number; sent: number; received: number; balance: number }
+/**
+ * One person's money on a trip. Four separate things: `budget` is what they planned, `share` is their own part of the
+ * costs, `paid` is what they paid out for anyone, and `left` is budget minus share. Paying for others never uses up a budget.
+ */
+export interface Standing { id: string; budget: number | null; left: number | null; paid: number; share: number; sent: number; received: number; balance: number }
 
 /** Where everyone on a trip stands. Above zero: should get money back. */
 export function standings(d: Data, trip: Trip): Standing[] {
@@ -92,7 +97,8 @@ export function standings(d: Data, trip: Trip): Standing[] {
     const share = sum(expenses.map((e) => e.shares[id] ?? 0));
     const sent = sum(payments.filter((p) => p.from === id).map((p) => p.amount));
     const received = sum(payments.filter((p) => p.to === id).map((p) => p.amount));
-    return { id, paid, share, sent, received, balance: paid - share + sent - received };
+    const budget = trip.budgets?.[id] ?? null;
+    return { id, budget, left: budget === null ? null : budget - share, paid, share, sent, received, balance: paid - share + sent - received };
   });
 }
 export const dues = (d: Data, trip: Trip): Transfer[] => settle(standings(d, trip).map(({ id, balance }) => ({ id, balance })));
@@ -107,11 +113,14 @@ export function equalShares(amount: number, people: string[]): Record<string, nu
   return Object.fromEntries(people.map((id, i) => [id, base + (i < amount - base * people.length ? 1 : 0)]));
 }
 
-export function saveTrip(trip: Trip, text?: string) {
+/** `people` are new friends made while filling in the trip; they are saved with it or not at all. */
+export function saveTrip(trip: Trip, text?: string, people: Person[] = []) {
   if (!trip.name.trim()) throw new Problem("Give the trip a name.");
   if (!trip.stops.length || trip.stops.some((s) => !s.place.trim())) throw new Problem("Every stop needs a place.");
   if (trip.stops.some((s) => !s.start || !s.end)) throw new Problem("Every stop needs its dates.");
   if (trip.stops.some((s) => s.end < s.start)) throw new Problem("A stop can't end before it starts.");
+  if (trip.stops.some((s) => s.place.trim().length > 80) || trip.name.trim().length > 80) throw new Problem("Keep names under 80 letters.");
+  const friends = people.reduce((list, p) => [...list, checkFriend(p, list)], data.friends);
   const used = new Set([
     ...data.expenses.filter((e) => e.trip === trip.id).flatMap((e) => [e.paidBy, ...Object.keys(e.shares)]),
     ...data.payments.filter((p) => p.trip === trip.id).flatMap((p) => [p.from, p.to]),
@@ -120,7 +129,14 @@ export function saveTrip(trip: Trip, text?: string) {
   if (gone) throw new Problem(`${nameOf(data, gone)} has expenses or payments on this trip, so they have to stay on it.`);
   const stops = [...trip.stops].map((s) => ({ ...s, place: s.place.trim() })).sort((a, b) => a.start.localeCompare(b.start));
   const old = data.trips.some((t) => t.id === trip.id);
-  commit({ trips: put(data.trips, { ...trip, name: trip.name.trim(), stops }) }, text ?? `${old ? "Changed" : "Created"} the trip ${trip.name.trim()}`, trip.id);
+  const saved: Trip = { ...trip, name: trip.name.trim(), stops };
+  if (trip.budgets) {
+    saved.budgets = Object.fromEntries(trip.members.filter((id) => trip.budgets![id] !== undefined).map((id) => [id, trip.budgets![id]]));
+    if (Object.values(saved.budgets).some((n) => !Number.isSafeInteger(n) || n < 0)) throw new Problem("A budget has to be a number, like 5000.");
+    const all = Object.values(saved.budgets);
+    saved.budget = all.length ? sum(all) : null;
+  }
+  commit({ friends, trips: put(data.trips, saved) }, text ?? `${old ? "Changed" : "Created"} the trip ${trip.name.trim()}`, trip.id);
 }
 export function removeTrip(trip: Trip) {
   commit(
@@ -160,14 +176,22 @@ export function removePayment(p: Payment) {
   commit({ payments: data.payments.filter((x) => x.id !== p.id) }, `Removed the ${formatPaise(p.amount)} payment from ${p.from === ME ? "you" : nameOf(data, p.from)} to ${p.to === ME ? "you" : nameOf(data, p.to)}`, p.trip);
 }
 
-export function savePerson(p: Person) {
+function checkPerson(p: Person): Person {
   const person = { ...p, name: p.name.trim(), email: p.email.trim(), phone: p.phone.trim() };
   if (!person.name) throw new Problem("Enter a name.");
   if (person.email && !/^\S+@\S+\.\S+$/.test(person.email)) throw new Problem("Enter an email like name@example.com, or leave it empty.");
   if (person.phone && !/^\+?[\d\s-]{7,16}$/.test(person.phone)) throw new Problem("Enter a phone number with digits only, or leave it empty.");
-  if (p.id === ME) return commit({ me: person });
-  const twin = data.friends.find((f) => f.id !== p.id && f.name.toLowerCase() === person.name.toLowerCase());
+  return person;
+}
+function checkFriend(p: Person, friends: Person[]): Person {
+  const person = checkPerson(p);
+  const twin = friends.find((f) => f.id !== p.id && f.name.toLowerCase() === person.name.toLowerCase());
   if (twin) throw new Problem(`You already have a friend called ${twin.name}. Add a last name to tell them apart.`);
+  return person;
+}
+export function savePerson(p: Person) {
+  if (p.id === ME) return commit({ me: checkPerson(p) });
+  const person = checkFriend(p, data.friends);
   const old = data.friends.some((f) => f.id === p.id);
   commit({ friends: put(data.friends, person) }, old ? undefined : `Added ${person.name} as a friend`);
 }

@@ -92,10 +92,24 @@
   button:not(:disabled), select, summary, label:has(input) { cursor: pointer; }
   input, select, textarea { font-size: 16px; } /* smaller text makes iPhones zoom in */
   option { background: var(--backdrop); }
-  dialog[open] { animation: materialise 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
-  dialog::backdrop { background: rgb(24 14 8 / 0.42); animation: dim 0.24s; } /* the dialog's own glass does the blurring */
+  dialog::backdrop { background: rgb(24 14 8 / 0.42); animation: dim 0.24s; transition: opacity 0.16s; }
+  dialog[data-closing]::backdrop { opacity: 0; } /* the dialog's own glass does the blurring */
   .page { animation: arrive 0.36s cubic-bezier(0.2, 0.8, 0.2, 1); } /* moves only: fading would switch the glass off */
 }
+/* Popups: in the middle, or a sheet from the bottom on phones. */
+.sheet { transition: transform 0.16s ease-in, opacity 0.16s ease-in; animation: materialise 0.26s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.sheet[data-closing] { transform: scale(0.96); opacity: 0; }
+@media (max-width: 559.98px) {
+  .sheet { width: 100%; max-width: 100%; max-height: calc(100dvh - 20px); margin-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; padding-bottom: env(safe-area-inset-bottom); animation: slide-up 0.36s cubic-bezier(0.2, 0.85, 0.2, 1); }
+  .sheet[data-closing] { transform: translateY(60%); }
+}
+@keyframes slide-up { from { transform: translateY(100%); } }
+/* The frosted front of an open folder, under its map. */
+.trip-front { position: relative; border-radius: 26px; @supports (corner-shape: squircle) { border-radius: 33px; corner-shape: superellipse(1.45); } backdrop-filter: blur(20px) saturate(1.4); background: linear-gradient(color-mix(in oklab, var(--sheet) 66%, transparent), color-mix(in oklab, var(--sheet) 88%, transparent) 60%); box-shadow: inset 0 1.5px 1px -0.5px var(--glass-edge); }
+.person-card { animation: materialise 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.saved-folder { animation: settle-in 0.5s cubic-bezier(0.2, 0.9, 0.2, 1.1); }
+@keyframes settle-in { from { transform: translateY(26px) scale(0.86); } }
+.calendar { animation: arrive 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
 @keyframes dim { from { opacity: 0; } }
 @keyframes arrive { from { transform: translateY(10px); } }
 @keyframes materialise { from { opacity: 0; transform: scale(0.95); } }

@@ -76,3 +76,30 @@ test("trips with many stops run from the first day to the last", () => {
   const kept = data().trips.find((x) => x.id === t.id);
   assert.deepEqual([kept.stops[0].place, s.startOf(kept), s.endOf(kept), s.statusOf(kept)], ["Manali", "2026-06-01", "2026-06-09", "past"]);
 });
+
+test("each person's budget: own share uses it up, paying for others doesn't", () => {
+  const people = ["Rahul B", "Aman B", "Priya B"].map((name) => ({ id: s.newId(), name, email: "", phone: "" })), [rahul, aman, priya] = people.map((p) => p.id);
+  const t = { id: s.newId(), name: "Goa", stops: [{ place: "Goa", start: "2026-12-01", end: "2026-12-05" }], budget: null, members: [s.ME, rahul, aman, priya], budgets: { [rahul]: 500000, [aman]: 700000, [priya]: 600000, [s.ME]: 500000 } };
+  s.saveTrip(t, undefined, people);
+  const kept = () => data().trips.find((x) => x.id === t.id), of = (id) => s.standings(data(), kept()).find((x) => x.id === id);
+  assert.equal(kept().budget, 2300000);
+  const hotel = spend(t, rahul, 8000), dinner = spend(t, s.ME, 3000, [rahul, aman]), scarf = spend(t, priya, 500, [priya]);
+  assert.deepEqual([of(rahul).budget, of(rahul).share, of(rahul).paid, of(rahul).left], [500000, 350000, 800000, 150000]);
+  assert.deepEqual([of(priya).share, of(priya).paid, of(priya).left], [250000, 50000, 350000]);
+  s.saveExpense({ ...hotel, amount: 1600000, shares: s.equalShares(1600000, t.members) });
+  assert.equal(of(rahul).left, -50000);
+  s.removeExpense(hotel); s.removeExpense(dinner); s.removeExpense(scarf);
+  assert.equal(of(rahul).left, 500000);
+  s.saveTrip({ ...kept(), members: [s.ME, rahul, aman] });
+  assert.deepEqual([kept().budget, kept().budgets[priya]], [1700000, undefined]);
+  s.saveTrip({ ...kept(), budgets: {} }); assert.equal(kept().budget, null);
+});
+
+test("a trip and its new friends are saved together or not at all", () => {
+  const before = saved.get("tripvault-1"), t = { id: s.newId(), name: "Leh", stops: [{ place: "Leh", start: "2026-12-01", end: "2026-12-05" }], budget: null, members: [s.ME] }, p = (name) => ({ id: s.newId(), name, email: "", phone: "" });
+  assert.throws(() => s.saveTrip({ ...t, name: "" }, undefined, [p("Nobody")]), /name/);
+  assert.throws(() => s.saveTrip(t, undefined, [p("Twin"), p("twin")]), /already have/);
+  assert.throws(() => s.saveTrip({ ...t, budgets: { [s.ME]: -5 } }), /number/);
+  assert.equal(saved.get("tripvault-1"), before);
+  s.saveTrip({ ...t, budget: 2400000 }); assert.equal(data().trips.find((x) => x.id === t.id).budget, 2400000);
+});

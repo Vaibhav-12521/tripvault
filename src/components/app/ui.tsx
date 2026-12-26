@@ -7,7 +7,7 @@ import { formatPaise } from "@/lib/money";
 import { Problem, type Category, type Person } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
-const focus = "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1";
+export const focus = "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1";
 
 export function Button({ tone = "plain", small, className, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { tone?: "plain" | "primary" | "quiet" | "bad"; small?: boolean }) {
   return (
@@ -98,11 +98,11 @@ export function Segments<T extends string>({ label, value, options, onChange }: 
 }
 
 const TINTS = ["bg-[#d6e2fb] text-[#1d3f8a]", "bg-[#fadcd3] text-[#83331a]", "bg-[#cdeee6] text-[#0a5747]", "bg-[#f8e6bf] text-[#664600]", "bg-[#f6d9ea] text-[#7f2260]", "bg-[#dcebd2] text-[#30571a]"];
+export const tintOf = (p: Person) => TINTS[[...p.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % TINTS.length];
 export function Avatar({ person, size = "md" }: { person: Person; size?: "sm" | "md" | "lg" }) {
   const words = person.name.trim().split(/\s+/);
   const letters = ([...(words[0] ?? "")][0] ?? "?") + (words.length > 1 ? [...words.at(-1)!][0] : "");
-  const tint = [...person.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % TINTS.length;
-  return <span aria-hidden="true" className={cn("grid shrink-0 place-items-center rounded-full font-semibold uppercase", TINTS[tint], { sm: "size-7 text-[11px]", md: "size-10 text-sm", lg: "size-16 text-xl" }[size])}>{letters}</span>;
+  return <span aria-hidden="true" className={cn("grid shrink-0 place-items-center rounded-full font-semibold uppercase", tintOf(person), { sm: "size-7 text-[11px]", md: "size-10 text-sm", lg: "size-16 text-xl" }[size])}>{letters}</span>;
 }
 
 const CATEGORY_ICONS: Record<Category, LucideIcon> = { food: Utensils, hotel: BedDouble, transport: Bus, activities: Ticket, shopping: ShoppingBag, other: Ellipsis };
@@ -115,29 +115,41 @@ export function Money({ paise, signed, className }: { paise: number; signed?: bo
   return <span className={cn("whitespace-nowrap tabular-nums", signed && paise > 0 && "text-good", signed && paise < 0 && "text-bad", className)}>{signed && paise > 0 ? "+" : ""}{formatPaise(paise)}</span>;
 }
 
-export function Meter({ value, max, label }: { value: number; max: number; label: string }) {
+/** A bar of how much of a budget is used. Over budget, the part beyond the line is marked. */
+export function Meter({ value, max, label, className }: { value: number; max: number; label: string; className?: string }) {
   const over = value > max;
+  const line = over && value ? (max / value) * 100 : 100;
   return (
-    <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={max / 100} aria-valuenow={value / 100} className="h-2.5 overflow-hidden rounded-full bg-[var(--line)]">
-      <div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${Math.min(100, max ? (value / max) * 100 : 100)}%`, background: over ? "var(--bad-fill)" : "var(--good-fill)" }} />
+    <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={max / 100} aria-valuenow={Math.min(value, max) / 100} aria-valuetext={`${formatPaise(value)} of ${formatPaise(max)}`} className={cn("flex h-2 gap-0.5 overflow-hidden rounded-full bg-[var(--line)]", className)}>
+      <div className="h-full bg-[var(--good-fill)] transition-[width] duration-500" style={{ width: `${over ? line : max ? (value / max) * 100 : 0}%` }} />
+      {over && <div className="h-full flex-1 bg-[var(--bad-fill)]" />}
     </div>
   );
 }
 
-export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+/** Closes a dialog with its closing movement. Its own onClose runs afterwards. */
+export function shut(inside: Element) {
+  const dialog = inside.closest("dialog");
+  if (!dialog || dialog.dataset.closing) return;
+  dialog.dataset.closing = "true";
+  setTimeout(() => dialog.close(), matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 160);
+}
+
+/** A sheet of glass: slides up from the bottom on phones, floats in the middle elsewhere. The footer always stays in view. */
+export function Dialog({ title, onClose, wide, footer, children }: { title: string; onClose: () => void; wide?: boolean; footer?: ReactNode; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const heading = useId();
   useEffect(() => { if (!ref.current!.open) ref.current!.showModal(); }, []);
   return (
-    <dialog ref={ref} aria-labelledby={heading} onClose={onClose} onMouseDown={(e) => { if (e.target === ref.current) ref.current!.close(); }}
-      className="glass-panel m-auto max-h-[calc(100dvh-24px)] w-[min(560px,calc(100vw-24px))] overflow-y-auto overscroll-contain round-sheet text-foreground [--panel:color-mix(in_oklab,var(--sheet)_90%,transparent)]">
-      <div className="p-5 sm:p-7">
-        <div className="mb-5 flex items-start justify-between gap-3">
-          <h2 id={heading} className="font-display text-2xl leading-tight font-semibold wrap-anywhere">{title}</h2>
-          <button type="button" aria-label="Close" onClick={() => ref.current!.close()} className={cn("glass-drop -mt-1 -mr-1 transition-[scale,background-color] duration-200 hover:bg-[var(--drop-hover)] active:scale-[0.94] grid size-9 shrink-0 place-items-center rounded-full", focus)}><X className="size-4" /></button>
-        </div>
-        {children}
+    <dialog ref={ref} aria-labelledby={heading} onClose={(e) => { if (e.target === ref.current) onClose(); }} onCancel={(e) => { if (e.target !== ref.current) return; e.preventDefault(); shut(ref.current!); }}
+      onMouseDown={(e) => { if (e.target === ref.current) shut(ref.current!); }}
+      className={cn("sheet glass-panel round-sheet m-auto max-h-[calc(100dvh-24px)] flex-col overflow-hidden text-foreground open:flex [--panel:color-mix(in_oklab,var(--sheet)_88%,transparent)]", wide ? "w-[min(940px,calc(100vw-32px))]" : "w-[min(520px,calc(100vw-32px))]")}>
+      <div className="flex shrink-0 items-center justify-between gap-3 px-5 pt-5 pb-3 sm:px-7 sm:pt-6">
+        <h2 id={heading} className="font-display text-[26px] leading-tight font-semibold wrap-anywhere">{title}</h2>
+        <button type="button" aria-label="Close" onClick={(e) => shut(e.currentTarget)} className={cn("glass-drop -mr-1.5 grid size-11 shrink-0 place-items-center rounded-full transition-[scale,background-color] duration-200 hover:bg-[var(--drop-hover)] active:scale-[0.94]", focus)}><X className="size-4" /></button>
       </div>
+      <div className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-1 sm:px-7", footer ? "pb-5" : "pb-7")}>{children}</div>
+      {footer && <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line px-5 py-3.5 sm:px-7">{footer}</div>}
     </dialog>
   );
 }
@@ -147,15 +159,14 @@ export function Confirm({ title, text, action, onYes, onClose }: { title: string
   const [error, setError] = useState("");
   const yes = () => { try { onYes(); onClose(); } catch (e) { setError(reason(e)); } };
   return (
-    <Dialog title={title} onClose={onClose}>
-      <p className="mb-4 text-pretty text-muted-foreground">{text}</p>
+    <Dialog title={title} onClose={onClose} footer={<><Button autoFocus onClick={(e) => shut(e.currentTarget)}>Cancel</Button><Button tone="bad" onClick={yes}>{action}</Button></>}>
+      <p className="text-pretty text-muted-foreground">{text}</p>
       <FormError text={error} />
-      <div className="mt-6 flex justify-end gap-2"><Button autoFocus onClick={onClose}>Cancel</Button><Button tone="bad" onClick={yes}>{action}</Button></div>
     </Dialog>
   );
 }
 
-export const FormError = ({ text }: { text: string }) => (text ? <p role="alert" className="rounded-2xl bg-[color-mix(in_oklab,var(--bad-fill)_20%,transparent)] px-4 py-3 text-sm font-medium text-bad">{text}</p> : null);
+export const FormError = ({ text }: { text: string }) => (text ? <p role="alert" className="mt-3 rounded-2xl bg-[color-mix(in_oklab,var(--bad-fill)_20%,transparent)] px-4 py-3 text-sm font-medium text-bad">{text}</p> : null);
 
 /* ---------- short messages ---------- */
 let message: { text: string; id: number } | null = null;
@@ -179,3 +190,4 @@ export const reason = (e: unknown) => (e instanceof Problem ? e.message : "This 
 const dayText = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 export const day = (iso: string) => dayText.format(new Date(iso));
 export const range = (a: string, b: string) => (a === b ? day(a) : dayText.formatRange(new Date(a), new Date(b)));
+export const nights = (a: string, b: string) => { const n = Math.round((Date.parse(b) - Date.parse(a)) / 864e5); return n ? `${n + 1} days, ${n} ${n === 1 ? "night" : "nights"}` : "1 day"; };

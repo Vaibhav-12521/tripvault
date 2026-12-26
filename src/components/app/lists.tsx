@@ -2,16 +2,29 @@
 import { useState } from "react";
 import { ArrowRight, Pencil, Trash2 } from "lucide-react";
 
-import { CATEGORIES, endOf, ME, dues, nameOf, newest, personOf, removeExpense, removePayment, spentOn, startOf, sum, useData } from "@/lib/store";
-import type { Activity, Expense, Payment, Trip } from "@/lib/store";
-import { formatPaise } from "@/lib/money";
-import { go } from "@/lib/route";
+import { CATEGORIES, endOf, ME, dues, nameOf, newest, personOf, removeExpense, removePayment, spentOn, startOf, statusOf, sum, today, useData } from "@/lib/store";
+import type { Activity, Expense, Payment, Person, Trip } from "@/lib/store";
 import type { Transfer } from "@/lib/settle";
 import { GlassFolder, type FolderPaper } from "@/components/ui/glass-folder-cards";
 import { ExpenseForm, PaymentForm } from "./forms";
-import { Avatar, Button, CategoryIcon, Confirm, day, Dialog, Empty, Meter, Money, range } from "./ui";
+import { Avatar, Button, CategoryIcon, Confirm, day, Dialog, Empty, Money, range } from "./ui";
 
 const PLACES = (t: Trip) => t.stops.map((s) => s.place).join(", ");
+const daysTo = (iso: string) => Math.round((Date.parse(iso) - Date.parse(today())) / 864e5);
+export function statusText(t: Trip) {
+  const days = daysTo(startOf(t));
+  if (statusOf(t) === "past") return "Trip over";
+  return days <= 0 ? `Day ${1 - days} of ${daysTo(endOf(t)) - days + 1}` : days === 1 ? "Tomorrow" : `In ${days} days`;
+}
+export const countPeople = (t: Trip) => (t.members.length === 1 ? "Just you" : `${t.members.length} people`);
+
+export function Faces({ people, max = 4 }: { people: Person[]; max?: number }) {
+  const shown = people.length > max ? people.slice(0, max - 1) : people;
+  return <span className="faces" aria-hidden="true">{shown.map((p) => <Avatar key={p.id} person={p} size="sm" />)}{people.length > shown.length && <span className="grid size-7 place-items-center rounded-full bg-[var(--paper)] text-[11px] font-semibold text-[var(--paper-ink)]">+{people.length - shown.length}</span>}</span>;
+}
+
+/** The trip's ticket: where, who and when. */
+export const ticket = (t: Trip): FolderPaper => ({ id: t.id, kind: "ticket", content: <><span className="paper-row"><b>{PLACES(t)}</b><span>{countPeople(t)}</span></span>{t.stops.slice(0, 4).map((s, i) => <span key={i} className="paper-row"><span>{s.place}</span><span>{range(s.start, s.end)}</span></span>)}</> });
 
 /** A trip as a folder of its own papers: the ticket, who owes what, and the latest receipt. */
 export function TripFolder({ trip }: { trip: Trip }) {
@@ -21,33 +34,22 @@ export function TripFolder({ trip }: { trip: Trip }) {
   const last = newest(d.expenses.filter((e) => e.trip === trip.id))[0];
   const owed = dues(d, trip);
   const over = trip.budget !== null && spent > trip.budget;
-  const dates = range(startOf(trip), endOf(trip));
-  const people = trip.members.length === 1 ? "Just you" : `${trip.members.length} people`;
   const papers: FolderPaper[] = [
-    { id: trip.id, kind: "ticket", label: `Ticket: ${PLACES(trip)}, ${dates}`, content: <><span className="paper-row"><b>{PLACES(trip)}</b><span>{people}</span></span>{trip.stops.slice(0, 4).map((s, i) => <span key={i} className="paper-row"><span>{s.place}</span><span>{range(s.start, s.end)}</span></span>)}</> },
-    ...(spent ? [{ id: trip.id + "slip", kind: "slip" as const, label: owed.length ? "Who still has to pay" : "Everyone is settled", content: owed.length ? <>{owed.slice(0, 4).map((x) => <span key={x.from + x.to} className="paper-row"><span>{nameOf(d, x.from)} {x.from === ME ? "pay" : "pays"} {x.to === ME ? "you" : nameOf(d, x.to)}</span><b><Money paise={x.amount} /></b></span>)}</> : <b>Everyone is settled</b> }] : []),
-    ...(last ? [{ id: last.id, kind: "receipt" as const, label: `Latest expense: ${last.title}, ${formatPaise(last.amount)}`, content: <><span className="paper-row"><b>{last.title}</b><b><Money paise={last.amount} /></b></span><span className="paper-row"><span>{nameOf(d, last.paidBy)} paid</span><span>{day(last.date)}</span></span>{last.shares[ME] !== undefined && <span className="paper-row"><span>Your share</span><Money paise={last.shares[ME]} /></span>}</> }] : []),
+    ticket(trip),
+    ...(spent ? [{ id: trip.id + "slip", kind: "slip" as const, content: owed.length ? <>{owed.slice(0, 4).map((x) => <span key={x.from + x.to} className="paper-row"><span>{nameOf(d, x.from)} {x.from === ME ? "pay" : "pays"} {x.to === ME ? "you" : nameOf(d, x.to)}</span><b><Money paise={x.amount} /></b></span>)}</> : <b>Everyone is settled</b> }] : []),
+    ...(last ? [{ id: last.id, kind: "receipt" as const, content: <><span className="paper-row"><b>{last.title}</b><b><Money paise={last.amount} /></b></span><span className="paper-row"><span>{nameOf(d, last.paidBy)} paid</span><span>{day(last.date)}</span></span>{last.shares[ME] !== undefined && <span className="paper-row"><span>Your share</span><Money paise={last.shares[ME]} /></span>}</> }] : []),
   ];
   return (
     <>
       <GlassFolder
-        title={trip.name} href={`#/trips/${trip.id}`} seed={trip.id} stops={trip.stops.length} papers={papers} detail={dates}
-        figure={<Money paise={spent} />}
-        figureNote={trip.budget !== null && (over ? <span className="font-semibold text-bad"><Money paise={spent - trip.budget} /> over</span> : <>of <Money paise={trip.budget} /></>)}
-        onPaper={() => go(`trips/${trip.id}`)} addLabel={`Add an expense to ${trip.name}`} onAdd={() => setAdding(true)}
+        title={trip.name} href={`#/trips/${trip.id}`} seed={trip.id} stops={trip.stops.length} papers={papers} detail={range(startOf(trip), endOf(trip))} status={statusText(trip)}
+        figure={<Money paise={trip.budget ?? spent} />}
+        figureNote={trip.budget === null ? "spent so far" : over ? <span className="font-semibold text-bad"><Money paise={spent - trip.budget} /> over budget</span> : spent ? <>budget, <Money paise={spent} /> spent</> : "total budget"}
+        people={<span className="folder-people"><Faces people={trip.members.map((id) => personOf(d, id))} />{countPeople(trip)}</span>}
+        addLabel={`Add an expense to ${trip.name}`} onAdd={() => setAdding(true)}
       />
       {adding && <ExpenseForm tripId={trip.id} onClose={() => setAdding(false)} />}
     </>
-  );
-}
-
-export function BudgetBar({ spent, budget }: { spent: number; budget: number }) {
-  const left = budget - spent;
-  return (
-    <span className="grid gap-1.5">
-      <Meter value={spent} max={budget} label="Budget used, in rupees" />
-      <span className="flex justify-between gap-3 text-[13px] text-muted-foreground"><span>Budget <Money paise={budget} /></span><span className={left < 0 ? "font-semibold text-bad" : ""}><Money paise={Math.abs(left)} /> {left < 0 ? "over" : "left"}</span></span>
-    </span>
   );
 }
 
@@ -64,20 +66,19 @@ export function ExpenseList({ expenses, who = ME }: { expenses: Expense[]; who?:
           <li key={e.id}>
             <button type="button" onClick={() => setOpen(e.id)} className="flex w-full items-center gap-3 rounded-2xl px-2 py-3 text-left outline-none hover:bg-[var(--field)] focus-visible:ring-2 focus-visible:ring-ring">
               <CategoryIcon id={e.category} />
-              <span className="min-w-0 flex-1"><strong className="block font-medium wrap-anywhere">{e.title}</strong><span className="block text-[13px] text-muted-foreground">{nameOf(d, e.paidBy)} paid on {day(e.date)}</span></span>
+              <span className="min-w-0 flex-1"><strong className="block font-medium wrap-anywhere">{e.title}</strong><span className="block text-[13px] text-muted-foreground">{nameOf(d, e.paidBy)} paid on {day(e.date)}, {CATEGORIES.find((c) => c.id === e.category)!.label.toLowerCase()}</span></span>
               <span className="text-right"><Money paise={e.amount} className="block font-semibold" />{e.shares[who] !== undefined && <span className="block text-[13px] whitespace-nowrap text-muted-foreground">{who === ME ? "your" : "their"} share <Money paise={e.shares[who]} /></span>}</span>
             </button>
           </li>
         ))}
       </ul>
       {open && mode === "view" && (
-        <Dialog title={open.title} onClose={close}>
+        <Dialog title={open.title} onClose={() => { if (mode === "view") close(); }} footer={<><Button tone="bad" onClick={() => setMode("delete")}><Trash2 />Delete</Button><Button tone="primary" onClick={() => setMode("edit")}><Pencil />Edit</Button></>}>
           <p className="text-4xl font-bold tracking-tight"><Money paise={open.amount} /></p>
           <p className="mt-1 text-sm text-muted-foreground">{nameOf(d, open.paidBy)} paid on {day(open.date)}. {CATEGORIES.find((c) => c.id === open.category)!.label}, {d.trips.find((t) => t.id === open.trip)?.name}</p>
           {open.note && <p className="mt-3 wrap-anywhere">{open.note}</p>}
           <h3 className="mt-5 text-sm font-semibold">Split {open.split === "equal" ? "equally" : "by exact amounts"}</h3>
           <ul className="mt-1 divide-y divide-line">{Object.entries(open.shares).map(([id, n]) => <li key={id} className="flex items-center gap-3 py-2.5"><Avatar person={personOf(d, id)} size="sm" /><span className="min-w-0 flex-1 wrap-anywhere">{nameOf(d, id)}</span><Money paise={n} className="font-medium" /></li>)}</ul>
-          <div className="mt-6 flex justify-end gap-2"><Button tone="bad" onClick={() => setMode("delete")}><Trash2 />Delete</Button><Button tone="primary" onClick={() => setMode("edit")}><Pencil />Edit</Button></div>
         </Dialog>
       )}
       {open && mode === "edit" && <ExpenseForm expense={open} onClose={close} />}

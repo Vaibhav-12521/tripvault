@@ -1,12 +1,15 @@
 import { useState } from "react";
-import type { CSSProperties, FormEvent } from "react";
-import { ArrowLeft, ChevronRight, MapPin, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import type { CSSProperties, FormEvent, MouseEvent } from "react";
+import { ArrowLeft, MapPin, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 
 import { ExpenseForm, FriendForm, TripForm } from "@/components/app/forms";
-import { BudgetBar, CategorySplit, DueList, ExpenseList, PaymentList, TripFolder } from "@/components/app/lists";
-import { Avatar, Button, Confirm, Dialog, Empty, Field, FormError, Money, PageHead, Panel, range, reason, SectionHead, toast } from "@/components/app/ui";
+import { CategorySplit, countPeople, DueList, ExpenseList, PaymentList, statusText, TripFolder } from "@/components/app/lists";
+import { Avatar, Button, Confirm, Dialog, Empty, Field, focus, FormError, Meter, Money, nights, Panel, range, reason, SectionHead, shut, toast } from "@/components/app/ui";
+import { TripMap } from "@/components/ui/glass-folder-cards";
+import { formatPaise, parseRupees, plainRupees } from "@/lib/money";
 import { go } from "@/lib/route";
-import { dues, endOf, ME, nameOf, newest, newestTrips, newId, personOf, removeFriend, removeTrip, savePerson, saveTrip, spentOn, standings, startOf, statusOf, sum, useData, type Person, type Trip } from "@/lib/store";
+import { cn } from "@/lib/utils";
+import { dues, endOf, ME, nameOf, newest, newestTrips, newId, personOf, Problem, removeFriend, removeTrip, saveTrip, spentOn, standings, startOf, statusOf, sum, useData, type Person, type Standing, type Trip } from "@/lib/store";
 
 const BackLink = ({ to, children }: { to: string; children: string }) => <a href={`#/${to}`} className="mb-1 inline-flex min-h-9 items-center gap-1.5 rounded-lg text-sm font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"><ArrowLeft className="size-4" />{children}</a>;
 
@@ -61,50 +64,71 @@ export function TripDetails({ id }: { id: string }) {
   const payments = newest(d.payments.filter((p) => p.trip === id));
   const owed = dues(d, trip).map((x) => ({ ...x, trip }));
   const spent = spentOn(d, id);
+  const left = trip.budget === null ? null : trip.budget - spent;
+  const money = [["Total budget", trip.budget, ""], ["Total expenses", spent, ""], ["Paid back", sum(payments.map((p) => p.amount)), payments.length ? "text-good" : ""], ["Still unpaid", sum(owed.map((x) => x.amount)), owed.length ? "text-bad" : ""]] as const;
   return (
     <>
-      <PageHead title={trip.name} back={<BackLink to="trips">Trips</BackLink>}>
-        <Button aria-label="Delete trip" title="Delete trip" className="w-11 px-0" onClick={() => setForm("delete")}><Trash2 /></Button>
-        <Button className="max-sm:flex-1" onClick={() => setForm("edit")}><Pencil />Edit</Button>
-        <Button tone="primary" className="max-sm:flex-1" onClick={() => setForm("expense")}><Plus />Add expense</Button>
-      </PageHead>
-      <div className="grid items-start gap-4 *:min-w-0 md:grid-cols-[1fr_1.2fr] md:grid-rows-[auto_1fr] xl:grid-cols-[1fr_1.1fr_1.6fr] xl:grid-rows-none">
-        <div className="grid gap-4 *:min-w-0 max-md:contents">
-          <Panel>
-            <p className="text-sm text-muted-foreground">{range(startOf(trip), endOf(trip))}</p>
-            <p className="mt-1 mb-3 text-4xl font-bold tracking-tight"><Money paise={spent} /></p>
-            {trip.budget !== null ? <BudgetBar spent={spent} budget={trip.budget} /> : <Button small onClick={() => setForm("edit")}>Set a budget</Button>}
-            <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-4">
-              <div><dt className="text-sm text-muted-foreground">Paid back</dt><dd className="text-xl font-semibold text-good"><Money paise={sum(payments.map((p) => p.amount))} /></dd></div>
-              <div><dt className="text-sm text-muted-foreground">Still unpaid</dt><dd className="text-xl font-semibold text-bad"><Money paise={sum(owed.map((x) => x.amount))} /></dd></div>
+      <div className="relative -mt-14 mb-5 flex h-11 items-center justify-between gap-3 md:-mt-13">
+        <a href="#/trips" className={cn("glass-drop inline-flex h-11 items-center gap-2 rounded-full px-5 text-sm font-semibold transition-colors hover:bg-[var(--drop-hover)] max-sm:w-11 max-sm:justify-center max-sm:px-0", focus)}><ArrowLeft className="size-4" /><span className="max-sm:sr-only">All trips</span></a>
+        <Button tone="primary" title="Add expense" className="max-sm:size-11 max-sm:px-0" onClick={() => setForm("expense")}><Plus /><span className="max-sm:sr-only">Add expense</span></Button>
+      </div>
+
+      <div className="grid gap-4 *:min-w-0 lg:grid-cols-[1.35fr_1fr]">
+        <section className="round-panel flex flex-col overflow-hidden shadow-[0_14px_30px_-14px_var(--glass-shadow)]">
+          <TripMap seed={trip.id} places={trip.stops.map((s) => s.place)} className="min-h-36 flex-1 sm:min-h-44" />
+          <div className="trip-front -mt-6 p-4.5 pt-5 sm:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <h1 className={cn("min-w-0 font-display text-4xl leading-[1.05] font-semibold text-balance wrap-anywhere sm:text-5xl", trip.name.length > 28 && "text-3xl sm:text-4xl")}>{trip.name}</h1>
+              <div className="flex gap-2"><Button onClick={() => setForm("edit")}><Pencil />Edit</Button><Button aria-label="Delete trip" title="Delete trip" className="w-11 px-0" onClick={() => setForm("delete")}><Trash2 /></Button></div>
+            </div>
+            <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-3">
+              {([["Dates", range(startOf(trip), endOf(trip))], ["Length", nights(startOf(trip), endOf(trip))], ["Going", countPeople(trip)], ["Status", statusText(trip)]] as const).map(([k, v]) => <div key={k}><dt className="text-[13px] text-muted-foreground">{k}</dt><dd className="font-semibold">{v}</dd></div>)}
             </dl>
-          </Panel>
-          <Panel>
-            <SectionHead title="Itinerary" />
-            <ol>{trip.stops.map((s, i) => (
-              <li key={i} className="relative flex gap-3 pb-4 last:pb-0"><span className="glass-drop z-1 grid size-8 shrink-0 place-items-center rounded-full"><MapPin className="size-4" /></span>{i < trip.stops.length - 1 && <i className="absolute top-8 bottom-0 left-[15.5px] w-px bg-[var(--line)]" />}<span className="min-w-0"><strong className="block font-medium wrap-anywhere">{s.place}</strong><span className="block text-[13px] text-muted-foreground">{range(s.start, s.end)}</span></span></li>
-            ))}</ol>
-          </Panel>
-        </div>
-        <div className="grid gap-4 *:min-w-0 max-md:contents">
-          <Panel>
-            <SectionHead title="Trip members"><Button small onClick={() => setForm("friends")}><Plus />Add friends</Button></SectionHead>
-            <ul className="-mx-2 divide-y divide-line">{standings(d, trip).map((s) => (
-              <li key={s.id}><button type="button" onClick={() => setMember(s.id)} className="flex w-full items-center gap-3 rounded-2xl px-2 py-2.5 text-left outline-none hover:bg-[var(--field)] focus-visible:ring-2 focus-visible:ring-ring"><Avatar person={personOf(d, s.id)} />
-                <span className="min-w-0 flex-1"><strong className="block font-medium wrap-anywhere">{nameOf(d, s.id)}</strong><span className="block text-[13px] text-muted-foreground">paid <Money paise={s.paid} />, share <Money paise={s.share} /></span></span>
-                {s.balance === 0 ? <span className="text-sm text-muted-foreground">settled</span> : <span className="text-right"><Money paise={s.balance} signed className="block font-semibold" /><span className="block text-[13px] text-muted-foreground">{s.balance > 0 ? "to get back" : "to pay"}</span></span>}<ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-              </button></li>
-            ))}</ul>
-          </Panel>
-          {expenses.length > 0 && <Panel className="max-md:order-last"><SectionHead title="By category" /><CategorySplit expenses={expenses} /></Panel>}
-        </div>
-        <div className="grid gap-4 *:min-w-0 max-md:contents md:max-xl:col-start-2 md:max-xl:row-span-2 md:max-xl:row-start-1">
+          </div>
+        </section>
+
+        <Panel className="flex flex-col justify-between gap-5" aria-label="Money">
+          {left !== null ? (
+            <div>
+              <p className="text-muted-foreground">{left < 0 ? "Over budget by" : "Left to spend"}</p>
+              <p className={cn("mb-3 text-5xl leading-tight font-semibold tracking-tight sm:text-6xl", left < 0 && "text-bad")}><Money paise={Math.abs(left)} /></p>
+              <Meter value={spent} max={trip.budget!} label="Trip budget used, in rupees" className="h-2.5" />
+            </div>
+          ) : (
+            <div>
+              <p className="text-muted-foreground">Spent so far</p>
+              <p className="mb-3 text-5xl leading-tight font-semibold tracking-tight sm:text-6xl"><Money paise={spent} /></p>
+              <Button small onClick={() => setForm("edit")}>Set budgets</Button>
+            </div>
+          )}
+          <dl className="flex flex-wrap gap-x-6 gap-y-4 border-t border-line pt-4">{money.map(([k, v, tint]) => <div key={k} className="grow basis-[40%]"><dt className="text-sm text-muted-foreground">{k}</dt><dd className={cn("text-2xl leading-tight font-semibold", tint)}>{v === null ? "Not set" : <Money paise={v} />}</dd></div>)}</dl>
+        </Panel>
+      </div>
+
+      <section className="mt-7">
+        <SectionHead title="Friends on this trip"><Button small onClick={() => setForm("friends")}><Plus />Add friends</Button></SectionHead>
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,258px),1fr))] gap-2.5 sm:gap-3.5">{standings(d, trip).map((s) => <li key={s.id} className="min-w-0"><PersonCard trip={trip} standing={s} onOpen={() => setMember(s.id)} /></li>)}</ul>
+      </section>
+
+      <div className="mt-7 grid items-start gap-4 *:min-w-0 lg:grid-cols-[1.35fr_1fr]">
+        <Panel><SectionHead title="Payment records">{expenses.length > 0 && <Button small aria-label="Add a payment record" onClick={() => setForm("expense")}><Plus />Add</Button>}</SectionHead>
+          {expenses.length ? <ExpenseList expenses={expenses} /> : <Empty title="No payments yet" text="Add what someone paid, choose who it was for, and everyone's balance is worked out for you."><Button tone="primary" onClick={() => setForm("expense")}><Plus />Add the first one</Button></Empty>}
+        </Panel>
+        <div className="grid gap-4 *:min-w-0">
           <Panel>
             <SectionHead title="Settle up" />
             {owed.length ? <DueList dues={owed} /> : <p className="text-sm text-muted-foreground">{spent ? "Everyone is settled." : "Who pays whom shows up here once there are expenses."}</p>}
+            {payments.length > 0 && <div className="mt-3 border-t border-line pt-4"><h3 className="font-semibold">Payment history</h3><PaymentList payments={payments} /></div>}
           </Panel>
-          <Panel><SectionHead title="Expense history" />{expenses.length ? <ExpenseList expenses={expenses} /> : <Empty title="No expenses yet" text="Add the first one and TripVault splits it for you." />}</Panel>
-          <Panel><SectionHead title="Payment history" />{payments.length ? <PaymentList payments={payments} /> : <p className="text-sm text-muted-foreground">Payments you mark as paid are kept here.</p>}</Panel>
+          {expenses.length > 0 && <Panel><SectionHead title="By category" /><CategorySplit expenses={expenses} /></Panel>}
+          {(trip.stops.length > 1 || trip.stops[0].place !== trip.name) && (
+            <Panel>
+              <SectionHead title="Itinerary" />
+              <ol>{trip.stops.map((s, i) => (
+                <li key={i} className="relative flex gap-3 pb-4 last:pb-0"><span className="glass-drop z-1 grid size-8 shrink-0 place-items-center rounded-full"><MapPin className="size-4" /></span>{i < trip.stops.length - 1 && <i className="absolute top-8 bottom-0 left-[15.5px] w-px bg-[var(--line)]" />}<span className="min-w-0"><strong className="block font-medium wrap-anywhere">{s.place}</strong><span className="block text-[13px] text-muted-foreground">{range(s.start, s.end)}</span></span></li>
+              ))}</ol>
+            </Panel>
+          )}
         </div>
       </div>
       {form === "edit" && <TripForm trip={trip} onClose={() => setForm(null)} />}
@@ -116,57 +140,105 @@ export function TripDetails({ id }: { id: string }) {
   );
 }
 
+/** What a person's money needs next: nothing, to be paid, or to pay. */
+const moneyText = (s: Standing) => (s.balance > 0 ? "Gets back" : s.balance < 0 ? "Has to pay" : s.share || s.paid ? "All settled" : "Nothing spent yet");
+
+/** One friend's budget: the ring round their picture fills up as their own share of the costs grows. */
+function PersonCard({ trip, standing: s, onOpen }: { trip: Trip; standing: Standing; onOpen: () => void }) {
+  const d = useData();
+  const used = s.budget === null ? 0 : s.budget ? Math.min(1, s.share / s.budget) : s.share ? 1 : 0;
+  const over = s.left !== null && s.left < 0;
+  return (
+    <Panel className="h-full p-0 sm:p-0">
+      <button type="button" onClick={onOpen} aria-label={`${nameOf(d, s.id)}: open their money on ${trip.name}`} className={cn("round-panel flex size-full flex-col gap-3 p-4 sm:gap-4 sm:p-4.5 text-left", focus)}>
+        <span className="flex w-full items-center gap-3">
+          <span className="relative grid size-13 shrink-0 place-items-center">
+            <svg viewBox="0 0 52 52" className="absolute inset-0 -rotate-90" aria-hidden="true"><circle cx="26" cy="26" r="24" fill="none" stroke="var(--line)" strokeWidth="3" />{used > 0 && <circle cx="26" cy="26" r="24" fill="none" stroke={over ? "var(--bad-fill)" : "var(--good-fill)"} strokeWidth="3" strokeLinecap="round" pathLength="1" strokeDasharray={`${used} 1`} className="transition-[stroke-dasharray] duration-500" />}</svg>
+            <Avatar person={personOf(d, s.id)} />
+          </span>
+          <span className="min-w-0 flex-1"><strong className="line-clamp-2 leading-tight font-semibold wrap-anywhere">{nameOf(d, s.id)}</strong><span className={cn("text-[13px]", s.balance > 0 ? "text-good" : s.balance < 0 ? "text-bad" : "text-muted-foreground")}>{moneyText(s)}{s.balance !== 0 && <> <Money paise={Math.abs(s.balance)} className="font-semibold" /></>}</span></span>
+        </span>
+        <span className="mt-auto block w-full">
+          {s.left === null ? <span className="block text-2xl leading-tight font-semibold text-muted-foreground">No budget</span> : <span className={cn("block text-3xl leading-tight font-semibold tracking-tight", over && "text-bad")}><Money paise={Math.abs(s.left)} /> <span className="text-base font-medium tracking-normal">{over ? "over" : "remaining"}</span></span>}
+          <span className="mt-2 flex justify-between gap-3 border-t border-line pt-2 text-sm"><span><span className="text-muted-foreground">Budget</span> {s.budget === null ? "not set" : <Money paise={s.budget} className="font-semibold" />}</span><span><span className="text-muted-foreground">Spent</span> <Money paise={s.share} className="font-semibold" /></span></span>
+        </span>
+      </button>
+    </Panel>
+  );
+}
+
 /** Type a new friend's name, or pick someone you already added. */
 function AddFriends({ trip, onClose }: { trip: Trip; onClose: () => void }) {
   const d = useData();
   const [name, setName] = useState("");
+  const [amount, setAmount] = useState("");
   const [error, setError] = useState("");
   const [removing, setRemoving] = useState<Person | null>(null);
   const others = d.friends.filter((f) => !trip.members.includes(f.id));
-  const join = (f: Person) => { saveTrip({ ...trip, members: [...trip.members, f.id] }, `Added ${f.name} to ${trip.name}`); toast(`${f.name} is on the trip.`); };
+  const join = (f: Person, isNew = false) => {
+    const budget = amount.trim() ? parseRupees(amount) : null;
+    if (amount.trim() && budget === null) throw new Problem("Enter the budget as a number, like 5000, or leave it empty.");
+    saveTrip({ ...trip, members: [...trip.members, f.id], budgets: budget === null ? trip.budgets : { ...trip.budgets, [f.id]: budget } }, `Added ${f.name.trim()} to ${trip.name}`, isNew ? [f] : []);
+    toast(`${f.name.trim()} is on the trip.`); setName(""); setAmount(""); setError("");
+  };
   const add = (e: FormEvent) => {
     e.preventDefault();
     const known = others.find((f) => f.name.toLowerCase() === name.trim().toLowerCase());
-    const f = known ?? { id: newId(), name: name.trim(), email: "", phone: "" };
-    try { if (!known) savePerson(f); join(f); setName(""); setError(""); } catch (x) { setError(reason(x)); }
+    try { join(known ?? { id: newId(), name, email: "", phone: "" }, !known); } catch (x) { setError(reason(x)); }
   };
   return (
-    <Dialog title="Add friends to trip" onClose={onClose}>
-      <form onSubmit={add} noValidate className="grid gap-3">
-        <div className="flex items-end gap-2"><Field label="Friend's name" className="flex-1" value={name} onChange={(e) => { setName(e.target.value); setError(""); }} autoFocus autoComplete="off" maxLength={60} /><Button type="submit" tone="primary" className="h-12">Add</Button></div>
+    <Dialog title="Add friends" onClose={onClose} footer={<Button onClick={(e) => shut(e.currentTarget)}>Done</Button>}>
+      <form onSubmit={add} noValidate>
+        <div className="flex flex-wrap items-end gap-2"><Field label="Friend's name" className="min-w-40 flex-1" value={name} onChange={(e) => { setName(e.target.value); setError(""); }} autoFocus autoComplete="off" maxLength={60} /><Field label="Budget in ₹" className="w-28" inputMode="decimal" placeholder="5000" value={amount} onChange={(e) => { setAmount(e.target.value); setError(""); }} autoComplete="off" /><Button type="submit" tone="primary" className="h-12">Add</Button></div>
         <FormError text={error} />
+        {trip.budget !== null && !trip.budgets && <p className="mt-3 text-[13px] text-muted-foreground">This trip has one budget of {formatPaise(trip.budget)} for the group. A personal budget replaces it.</p>}
       </form>
       {others.length > 0 && <><h3 className="mt-6 text-sm font-semibold">Friends you've added before</h3>
         <ul className="mt-1 divide-y divide-line">{others.map((f) => (
           <li key={f.id} className="flex items-center gap-3 py-2.5"><Avatar person={f} size="sm" /><span className="min-w-0 flex-1 wrap-anywhere">{f.name}</span>
             {!d.trips.some((t) => t.members.includes(f.id)) && <Button small tone="quiet" className="w-9 px-0" aria-label={`Delete ${f.name}`} title="Delete" onClick={() => setRemoving(f)}><Trash2 /></Button>}
-            <Button small aria-label={`Add ${f.name}`} onClick={() => { try { join(f); setError(""); } catch (x) { setError(reason(x)); } }}><Plus />Add</Button></li>
+            <Button small aria-label={`Add ${f.name}`} onClick={() => { try { join(f); } catch (x) { setError(reason(x)); } }}><Plus />Add</Button></li>
         ))}</ul></>}
-      <Button className="mt-6 w-full" onClick={onClose}>Done</Button>
       {removing && <Confirm title={`Delete ${removing.name}?`} text="They disappear from your friends." action="Delete friend" onYes={() => removeFriend(removing)} onClose={() => setRemoving(null)} />}
     </Dialog>
   );
 }
 
-/** One person's money on this trip. */
+/** One person's money on this trip: their own budget, and separately what they paid and owe. */
 function Member({ trip, id, onClose }: { trip: Trip; id: string; onClose: () => void }) {
   const d = useData();
   const [form, setForm] = useState<"expense" | "edit" | null>(null);
   const [error, setError] = useState("");
   const person = personOf(d, id);
   const s = standings(d, trip).find((x) => x.id === id)!;
+  const [budget, setBudget] = useState(s.budget === null ? "" : plainRupees(s.budget));
+  const typed = budget.trim() ? parseRupees(budget) : null;
   const expenses = newest(d.expenses.filter((e) => e.trip === trip.id && (e.paidBy === id || e.shares[id] !== undefined)));
   const contact = [person.phone, person.email].filter(Boolean).join(", ");
-  const leave = () => { try { saveTrip({ ...trip, members: trip.members.filter((x) => x !== id) }, `Took ${person.name} off ${trip.name}`); onClose(); } catch (x) { setError(reason(x)); } };
-  const facts = [["Paid", s.paid, ""], ["Share", s.share, ""], [s.balance < 0 ? "Has to pay" : "Gets back", Math.abs(s.balance), s.balance < 0 ? "text-bad" : s.balance > 0 ? "text-good" : ""]] as const;
+  const me = id === ME;
+  const leave = (e: MouseEvent<HTMLElement>) => { const button = e.currentTarget; try { saveTrip({ ...trip, members: trip.members.filter((x) => x !== id) }, `Took ${person.name} off ${trip.name}`); shut(button); } catch (x) { setError(reason(x)); } };
+  const saveBudget = (e: FormEvent) => {
+    e.preventDefault();
+    try {
+      if (budget.trim() && typed === null) throw new Problem("Enter the budget as a number, like 5000, or leave it empty.");
+      const { [id]: _, ...rest } = trip.budgets ?? {};
+      if (typed === null && !trip.budgets) return;
+      saveTrip({ ...trip, budgets: typed === null ? rest : { ...rest, [id]: typed } }, `Changed ${me ? "your" : `${person.name}'s`} budget for ${trip.name}`);
+      setError(""); toast("Budget saved.");
+    } catch (x) { setError(reason(x)); }
+  };
+  const line = (label: string, amount: number, tint = "", strong = false) => <div className="flex justify-between gap-4 py-2"><dt className={strong ? "font-semibold" : "text-muted-foreground"}>{label}</dt><dd className={cn("font-semibold", tint)}><Money paise={amount} /></dd></div>;
   return (
-    <Dialog title={nameOf(d, id)} onClose={onClose}>
-      {contact && <p className="-mt-3 mb-4 text-sm wrap-anywhere text-muted-foreground">{contact}</p>}
-      <dl className="grid grid-cols-3 gap-2">{facts.map(([k, v, tint]) => <div key={k}><dt className="text-[13px] text-muted-foreground">{k}</dt><dd className={`text-lg font-semibold ${tint}`}><Money paise={v} /></dd></div>)}</dl>
-      <Button tone="primary" className="mt-5 w-full" onClick={() => setForm("expense")}><Plus />{id === ME ? "Add an expense you paid" : "Add an expense they paid"}</Button>
-      <h3 className="mt-6 mb-1 text-sm font-semibold">{id === ME ? "Your expenses" : "Their expenses"}</h3>
+    <Dialog title={nameOf(d, id)} onClose={onClose} footer={<>{!me && <Button tone="bad" className="mr-auto" onClick={leave}>Take off trip</Button>}<Button tone="primary" onClick={() => setForm("expense")}><Plus />{me ? "Add an expense you paid" : "Add an expense they paid"}</Button></>}>
+      {(contact || !me) && <p className="-mt-1 mb-4 flex flex-wrap items-center gap-x-3 text-sm wrap-anywhere text-muted-foreground">{contact || "No phone or email"}{!me && <Button small tone="quiet" className="text-foreground" onClick={() => setForm("edit")}><Pencil />Edit</Button>}</p>}
+      <form onSubmit={saveBudget} noValidate className="flex items-end gap-2"><Field label={me ? "Your budget in ₹" : "Their budget in ₹"} className="flex-1" inputMode="decimal" placeholder="Not set" value={budget} onChange={(e) => { setBudget(e.target.value); setError(""); }} autoComplete="off" /><Button type="submit" className="h-12" disabled={typed === s.budget && (typed !== null || !budget.trim())}>Save</Button></form>
+      {trip.budget !== null && !trip.budgets && <p className="mt-2 text-[13px] text-muted-foreground">This trip has one budget of {formatPaise(trip.budget)} for the group. A personal budget replaces it.</p>}
+      <FormError text={error} />
+      <dl className="mt-3 divide-y divide-line">{line(me ? "Your own costs" : "Their own costs", s.share)}{s.left !== null && line(s.left < 0 ? "Over budget" : "Remaining budget", Math.abs(s.left), s.left < 0 ? "text-bad" : "text-good", true)}</dl>
+      <h3 className="mt-5 text-sm font-semibold">Between friends</h3>
+      <dl className="divide-y divide-line">{line(me ? "You paid for the trip" : "They paid for the trip", s.paid)}{s.sent > 0 && line("Paid back to others", s.sent)}{s.received > 0 && line("Got back from others", s.received)}{s.balance === 0 ? <div className="py-2 font-semibold">{moneyText(s)}</div> : line(moneyText(s), Math.abs(s.balance), s.balance < 0 ? "text-bad" : "text-good", true)}</dl>
+      <h3 className="mt-5 mb-1 text-sm font-semibold">{me ? "Your expenses" : "Their expenses"}</h3>
       {expenses.length ? <ExpenseList expenses={expenses} who={id} /> : <p className="text-sm text-muted-foreground">Nothing on this trip yet.</p>}
-      {id !== ME && <div className="mt-5 grid gap-3 border-t border-line pt-5"><FormError text={error} /><div className="flex flex-wrap gap-2"><Button onClick={() => setForm("edit")}><Pencil />Edit</Button><Button tone="bad" onClick={leave}>Take off trip</Button></div></div>}
       {form === "expense" && <ExpenseForm tripId={trip.id} paidBy={id} onClose={() => setForm(null)} />}
       {form === "edit" && <FriendForm friend={person} onClose={() => setForm(null)} />}
     </Dialog>
